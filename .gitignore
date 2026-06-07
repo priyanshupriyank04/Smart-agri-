@@ -1,0 +1,34 @@
+# ============================================================================
+#  Smart-Agri — .gitignore
+#  Code, the benchmark notebook, the README and the SMALL result files are
+#  committed. The large raw data (~128 MB) and trained model binaries (~1.1 GB)
+#  are NOT — they regenerate from `python scripts/run_all.py`. See the README
+#  ("Reproducing the results") for how to obtain the data and rebuild models.
+# ============================================================================
+
+# --- Raw data (large; provided separately / not version-controlled) ---
+data/*.csv
+
+# --- Trained model binaries (regenerate via scripts/run_all.py) ---
+artifacts/*.joblib
+artifacts/*.pt
+#   The small, paper-relevant outputs in artifacts/ ARE committed and are not
+#   matched by the patterns above:
+#     results.csv, results.txt, full_run.log, feat_importance_*.csv
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.ipynb_checkpoints/
+.venv/
+venv/
+env/
+.python-version
+
+# --- OS / editor / tooling ---
+.DS_Store
+.claude/
+.vscode/
+.idea/

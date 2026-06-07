@@ -1,0 +1,600 @@
+[+  0.0s] run_all starting — horizons=[1, 3] (raw target, no smoothing)
+[+  0.0s] (4 model groups/horizon: baselines, LightGBM, XGBoost, spatial GBM)
+[+  0.0s] ################################################################
+[+  0.0s] #  HORIZON 1/2: predicting 1 day(s) ahead
+[+  0.0s] ################################################################
+[+  0.0s] ▶ ALL MODELS @ h1 ...
+[+  0.0s] ================================================================
+[+  0.0s] HORIZON 1/2 [h1]  |  STEP 1/4: 1) BASELINES
+[+  0.0s] ================================================================
+[+  0.0s] ▶ [h1] 1) BASELINES ...
+[+  0.0s] ▶ Load + merge CSVs (h=1) ...
+[+  0.0s]   reading final_modal_price.csv ...
+[+  0.2s]     modal rows=623,275; reading max + min ...
+[+  0.6s]     merging modal+max+min on (date, apmc) ...
+[+  0.8s]     merged rows=623,275  mandis=107  dates 2010-01-01..2025-12-12
+[+  0.8s] ✓ Load + merge CSVs (h=1) (0.8s)
+[+  0.8s] ▶ Build features ...
+[+  0.8s]   feature build on 623,275 rows (horizon=1, raw target) ...
+[+  0.8s]     [1/4] target + gap ...
+[+  0.9s]     [2/4] calendar features ...
+[+  0.9s]     [3/4] per-mandi lags / rolling / spread / weather ...
+[+  1.2s]     [4/4] dropping rows without a usable target ...
+[+  1.2s]     kept 623,168/623,275 rows (100%)
+[+  1.2s] ✓ Build features (0.4s)
+[+  1.2s] ▶ Time split (train<=2020, test>2022) ...
+[+  1.3s] ✓ Time split (train<=2020, test>2022) (0.0s)
+[+  1.3s] train=429,926  test=115,132
+[+  1.3s] --- naive baselines ---
+  persistence_today@h1     MAE=75.23  RMSE=202.01  MAPE=3.50%  sMAPE=3.36%  R2=0.9490  (n=115132)
+  seasonal_naive_7d@h1     MAE=408.49  RMSE=710.87  MAPE=18.50%  sMAPE=17.49%  R2=0.3679  (n=115132)
+  rolling7d_mean@h1        MAE=221.58  RMSE=418.86  MAPE=10.03%  sMAPE=9.57%  R2=0.7805  (n=115132)
+[+  2.0s] ▶ Assemble + impute feature matrices ...
+[+  2.2s]   X_train=(429926, 38)  X_test=(115132, 38)  (38 feats)
+[+  2.2s] ✓ Assemble + impute feature matrices (0.2s)
+[+  2.3s] ▶ Train Ridge regression ...
+[+  2.4s] ✓ Train Ridge regression (0.1s)
+  ridge_regression@h1      MAE=74.40  RMSE=192.69  MAPE=3.73%  sMAPE=3.60%  R2=0.9536  (n=115132)
+[+  2.5s] RandomForest: 60 trees, max_depth=16 (capped for speed)
+[+  2.5s] ▶ Train RandomForest ...
+[Parallel(n_jobs=-1)]: Using backend ThreadingBackend with 15 concurrent workers.
+[Parallel(n_jobs=-1)]: Done  20 tasks      | elapsed:   35.9s
+[Parallel(n_jobs=-1)]: Done  60 out of  60 | elapsed:  1.3min finished
+[+ 1m19s] ✓ Train RandomForest (1m17s)
+[Parallel(n_jobs=15)]: Using backend ThreadingBackend with 15 concurrent workers.
+[Parallel(n_jobs=15)]: Done  20 tasks      | elapsed:    0.0s
+[Parallel(n_jobs=15)]: Done  60 out of  60 | elapsed:    0.0s finished
+  random_forest@h1         MAE=60.10  RMSE=192.01  MAPE=2.90%  sMAPE=2.74%  R2=0.9539  (n=115132)
+
+Baseline summary:
+               model        MAE       RMSE    MAPE_%       R2
+persistence_today@h1  75.225949 202.005989  3.496347 0.948956
+seasonal_naive_7d@h1 408.488569 710.866795 18.499697 0.367889
+   rolling7d_mean@h1 221.578286 418.862257 10.028481 0.780538
+ ridge_regression@h1  74.403300 192.690019  3.734115 0.953555
+    random_forest@h1  60.103972 192.013569  2.898150 0.953881
+[+ 1m19s] ✓ [h1] 1) BASELINES (1m19s)
+[+ 1m19s] ================================================================
+[+ 1m19s] HORIZON 1/2 [h1]  |  STEP 2/4: 2) GRADIENT BOOSTING — LightGBM (primary)
+[+ 1m19s] ================================================================
+[+ 1m19s] ▶ [h1] 2) GRADIENT BOOSTING — LightGBM (primary) ...
+[+ 1m19s] ▶ Load + merge CSVs (h=1) ...
+[+ 1m19s]   reading final_modal_price.csv ...
+[+ 1m20s]     modal rows=623,275; reading max + min ...
+[+ 1m20s]     merging modal+max+min on (date, apmc) ...
+[+ 1m20s]     merged rows=623,275  mandis=107  dates 2010-01-01..2025-12-12
+[+ 1m20s] ✓ Load + merge CSVs (h=1) (0.8s)
+[+ 1m20s] ▶ Build features ...
+[+ 1m20s]   feature build on 623,275 rows (horizon=1, raw target) ...
+[+ 1m20s]     [1/4] target + gap ...
+[+ 1m20s]     [2/4] calendar features ...
+[+ 1m20s]     [3/4] per-mandi lags / rolling / spread / weather ...
+[+ 1m21s]     [4/4] dropping rows without a usable target ...
+[+ 1m21s]     kept 623,168/623,275 rows (100%)
+[+ 1m21s] ✓ Build features (0.4s)
+[+ 1m21s] ▶ Time split (train<=2020, valid<=2022, test>2022) ...
+[+ 1m21s] ✓ Time split (train<=2020, valid<=2022, test>2022) (0.0s)
+[+ 1m21s] train=429,926 valid=78,110 test=115,132 | 38 numeric + 1 categorical (apmc)
+[+ 1m21s] ▶ Prep matrices (categorical=apmc) ...
+[+ 1m21s] ✓ Prep matrices (categorical=apmc) (0.1s)
+[+ 1m21s] Training LightGBM (early stopping on valid; logs every 200 rounds) ...
+[+ 1m21s] ▶ Train LightGBM ...
+[LightGBM] [Warning] bagging_freq is set=1, subsample_freq=0 will be ignored. Current value: bagging_freq=1
+[LightGBM] [Warning] bagging_fraction is set=0.8, subsample=1.0 will be ignored. Current value: bagging_fraction=0.8
+[LightGBM] [Warning] feature_fraction is set=0.8, colsample_bytree=1.0 will be ignored. Current value: feature_fraction=0.8
+[LightGBM] [Warning] bagging_freq is set=1, subsample_freq=0 will be ignored. Current value: bagging_freq=1
+[LightGBM] [Warning] bagging_fraction is set=0.8, subsample=1.0 will be ignored. Current value: bagging_fraction=0.8
+[LightGBM] [Warning] feature_fraction is set=0.8, colsample_bytree=1.0 will be ignored. Current value: feature_fraction=0.8
+[LightGBM] [Info] Auto-choosing row-wise multi-threading, the overhead of testing was 0.004570 seconds.
+You can set `force_row_wise=true` to remove the overhead.
+And if memory is not enough, you can set `force_col_wise=true`.
+[LightGBM] [Info] Total Bins 8241
+[LightGBM] [Info] Number of data points in the train set: 429926, number of used features: 39
+[LightGBM] [Warning] bagging_freq is set=1, subsample_freq=0 will be ignored. Current value: bagging_freq=1
+[LightGBM] [Warning] bagging_fraction is set=0.8, subsample=1.0 will be ignored. Current value: bagging_fraction=0.8
+[LightGBM] [Warning] feature_fraction is set=0.8, colsample_bytree=1.0 will be ignored. Current value: feature_fraction=0.8
+[LightGBM] [Info] Start training from score 1414.286011
+Training until validation scores don't improve for 120 rounds
+[200]	valid_0's l1: 44.2341
+[400]	valid_0's l1: 42.4857
+[600]	valid_0's l1: 41.6741
+[800]	valid_0's l1: 41.2213
+[1000]	valid_0's l1: 40.8806
+[1200]	valid_0's l1: 40.6633
+[1400]	valid_0's l1: 40.4889
+[1600]	valid_0's l1: 40.3791
+[1800]	valid_0's l1: 40.2939
+[2000]	valid_0's l1: 40.1898
+[2200]	valid_0's l1: 40.0846
+[2400]	valid_0's l1: 40.0353
+[2600]	valid_0's l1: 39.968
+[2800]	valid_0's l1: 39.9197
+[3000]	valid_0's l1: 39.8856
+[3200]	valid_0's l1: 39.8606
+[3400]	valid_0's l1: 39.8449
+[3600]	valid_0's l1: 39.8211
+[3800]	valid_0's l1: 39.7988
+[4000]	valid_0's l1: 39.7894
+Did not meet early stopping. Best iteration is:
+[3984]	valid_0's l1: 39.7892
+[+ 6m33s] ✓ Train LightGBM (5m12s)
+[+ 6m33s] Backend: lightgbm — evaluating on test ...
+[LightGBM] [Warning] bagging_freq is set=1, subsample_freq=0 will be ignored. Current value: bagging_freq=1
+[LightGBM] [Warning] feature_fraction is set=0.8, colsample_bytree=1.0 will be ignored. Current value: feature_fraction=0.8
+[LightGBM] [Warning] bagging_fraction is set=0.8, subsample=1.0 will be ignored. Current value: bagging_fraction=0.8
+  gbm_lightgbm@h1          MAE=50.44  RMSE=190.17  MAPE=2.40%  sMAPE=2.27%  R2=0.9548  (n=115132)
+
+Top 15 features:
+ apmc                 94054
+modal_price          50052
+modal_lag30          47897
+modal_roll30_std     46589
+modal_roll30_mean    36640
+modal_roll14_std     36497
+modal_lag14          35026
+doy_sin              34978
+modal_pct1           34542
+modal_roll7_std      33850
+modal_lag1           32525
+max_price            31757
+modal_diff1          30888
+min_price            30257
+dayofyear            28534
+Saved -> /Users/priyanshupriyank/Desktop/smart agri/artifacts/model_gbm_lightgbm.joblib
+[+ 6m45s] ✓ [h1] 2) GRADIENT BOOSTING — LightGBM (primary) (5m25s)
+[+ 6m45s] ================================================================
+[+ 6m45s] HORIZON 1/2 [h1]  |  STEP 3/4: 3) GRADIENT BOOSTING — XGBoost
+[+ 6m45s] ================================================================
+[+ 6m45s] ▶ [h1] 3) GRADIENT BOOSTING — XGBoost ...
+[+ 6m45s] ▶ Load + merge CSVs (h=1) ...
+[+ 6m45s]   reading final_modal_price.csv ...
+[+ 6m45s]     modal rows=623,275; reading max + min ...
+[+ 6m46s]     merging modal+max+min on (date, apmc) ...
+[+ 6m46s]     merged rows=623,275  mandis=107  dates 2010-01-01..2025-12-12
+[+ 6m46s] ✓ Load + merge CSVs (h=1) (0.8s)
+[+ 6m46s] ▶ Build features ...
+[+ 6m46s]   feature build on 623,275 rows (horizon=1, raw target) ...
+[+ 6m46s]     [1/4] target + gap ...
+[+ 6m46s]     [2/4] calendar features ...
+[+ 6m46s]     [3/4] per-mandi lags / rolling / spread / weather ...
+[+ 6m46s]     [4/4] dropping rows without a usable target ...
+[+ 6m47s]     kept 623,168/623,275 rows (100%)
+[+ 6m47s] ✓ Build features (0.5s)
+[+ 6m47s] ▶ Time split (train<=2020, valid<=2022, test>2022) ...
+[+ 6m47s] ✓ Time split (train<=2020, valid<=2022, test>2022) (0.0s)
+[+ 6m47s] train=429,926 valid=78,110 test=115,132 | 38 numeric + 1 categorical (apmc)
+[+ 6m47s] ▶ Prep matrices (float32, categorical=apmc) ...
+[+ 6m47s] ✓ Prep matrices (float32, categorical=apmc) (0.1s)
+[+ 6m47s] Training XGBoost (hist booster, early stopping on valid; logs every 200 rounds) ...
+[+ 6m47s] ▶ Train XGBoost ...
+[0]	validation_0-mae:533.23328
+[200]	validation_0-mae:47.96819
+[400]	validation_0-mae:45.69348
+[600]	validation_0-mae:44.69491
+[800]	validation_0-mae:44.02364
+[1000]	validation_0-mae:43.60901
+[1200]	validation_0-mae:43.33081
+[1400]	validation_0-mae:43.10653
+[1600]	validation_0-mae:42.90012
+[1800]	validation_0-mae:42.75186
+[2000]	validation_0-mae:42.63004
+[2200]	validation_0-mae:42.53690
+[2400]	validation_0-mae:42.47251
+[2600]	validation_0-mae:42.42887
+[2800]	validation_0-mae:42.36599
+[3000]	validation_0-mae:42.32846
+[3200]	validation_0-mae:42.26762
+[3400]	validation_0-mae:42.22509
+[3600]	validation_0-mae:42.18112
+[3800]	validation_0-mae:42.13630
+[3999]	validation_0-mae:42.10871
+[+ 9m52s] ✓ Train XGBoost (3m05s)
+[+ 9m52s]   best_iteration=3956 (early-stopped)
+[+ 9m52s] Evaluating on test ...
+  gbm_xgboost@h1           MAE=57.14  RMSE=200.08  MAPE=2.59%  sMAPE=2.48%  R2=0.9499  (n=115132)
+
+Top 15 features:
+ modal_price          0.307377
+modal_lag1           0.104231
+max_price            0.049127
+modal_diff1          0.038939
+modal_pct1           0.038858
+min_price            0.038742
+month_sin            0.026981
+month_cos            0.024915
+apmc                 0.022570
+modal_roll30_mean    0.021064
+modal_lag30          0.020603
+modal_roll14_std     0.020241
+modal_roll7_std      0.019104
+modal_roll30_std     0.017398
+modal_lag2           0.015223
+Saved -> /Users/priyanshupriyank/Desktop/smart agri/artifacts/model_gbm_xgboost.joblib
+[+ 9m54s] ✓ [h1] 3) GRADIENT BOOSTING — XGBoost (3m09s)
+[+ 9m54s] ================================================================
+[+ 9m54s] HORIZON 1/2 [h1]  |  STEP 4/4: 4) SPATIAL GBM (GNN-lite)
+[+ 9m54s] ================================================================
+[+ 9m54s] ▶ [h1] 4) SPATIAL GBM (GNN-lite) ...
+[+ 9m54s] ▶ Load + merge CSVs (h=1) ...
+[+ 9m54s]   reading final_modal_price.csv ...
+[+ 9m55s]     modal rows=623,275; reading max + min ...
+[+ 9m55s]     merging modal+max+min on (date, apmc) ...
+[+ 9m55s]     merged rows=623,275  mandis=107  dates 2010-01-01..2025-12-12
+[+ 9m55s] ✓ Load + merge CSVs (h=1) (0.8s)
+[+ 9m55s] Spatial neighbour features (k=5) — two bars below (mandis, then dates):
+[+ 9m55s] ▶ Spatial neighbour features ...
+neighbours: mandis:   0%|          | 0/107 [00:00<?, ?it/s]neighbours: mandis: 100%|██████████| 107/107 [00:00<00:00, 68112.08it/s]
+neighbours: dates:   0%|          | 0/5825 [00:00<?, ?it/s]neighbours: dates:   1%|          | 52/5825 [00:00<00:11, 512.21it/s]neighbours: dates:   2%|▏         | 113/5825 [00:00<00:10, 568.81it/s]neighbours: dates:   3%|▎         | 175/5825 [00:00<00:09, 588.00it/s]neighbours: dates:   4%|▍         | 236/5825 [00:00<00:09, 595.19it/s]neighbours: dates:   5%|▌         | 298/5825 [00:00<00:09, 601.83it/s]neighbours: dates:   6%|▌         | 360/5825 [00:00<00:09, 605.11it/s]neighbours: dates:   7%|▋         | 421/5825 [00:00<00:08, 606.09it/s]neighbours: dates:   8%|▊         | 483/5825 [00:00<00:08, 608.38it/s]neighbours: dates:   9%|▉         | 544/5825 [00:00<00:08, 607.81it/s]neighbours: dates:  10%|█         | 606/5825 [00:01<00:08, 608.54it/s]neighbours: dates:  11%|█▏        | 668/5825 [00:01<00:08, 609.01it/s]neighbours: dates:  13%|█▎        | 729/5825 [00:01<00:08, 608.35it/s]neighbours: dates:  14%|█▎        | 791/5825 [00:01<00:08, 609.05it/s]neighbours: dates:  15%|█▍        | 853/5825 [00:01<00:08, 609.46it/s]neighbours: dates:  16%|█▌        | 915/5825 [00:01<00:08, 610.21it/s]neighbours: dates:  17%|█▋        | 977/5825 [00:01<00:07, 608.52it/s]neighbours: dates:  18%|█▊        | 1039/5825 [00:01<00:07, 609.42it/s]neighbours: dates:  19%|█▉        | 1100/5825 [00:01<00:07, 609.03it/s]neighbours: dates:  20%|█▉        | 1162/5825 [00:01<00:07, 610.77it/s]neighbours: dates:  21%|██        | 1224/5825 [00:02<00:07, 611.04it/s]neighbours: dates:  22%|██▏       | 1286/5825 [00:02<00:07, 612.93it/s]neighbours: dates:  23%|██▎       | 1348/5825 [00:02<00:07, 613.47it/s]neighbours: dates:  24%|██▍       | 1410/5825 [00:02<00:07, 614.83it/s]neighbours: dates:  25%|██▌       | 1472/5825 [00:02<00:07, 613.80it/s]neighbours: dates:  26%|██▋       | 1534/5825 [00:02<00:06, 614.17it/s]neighbours: dates:  27%|██▋       | 1596/5825 [00:02<00:06, 613.47it/s]neighbours: dates:  28%|██▊       | 1658/5825 [00:02<00:06, 614.69it/s]neighbours: dates:  30%|██▉       | 1720/5825 [00:02<00:06, 614.84it/s]neighbours: dates:  31%|███       | 1782/5825 [00:02<00:06, 611.63it/s]neighbours: dates:  32%|███▏      | 1844/5825 [00:03<00:06, 611.26it/s]neighbours: dates:  33%|███▎      | 1906/5825 [00:03<00:06, 611.10it/s]neighbours: dates:  34%|███▍      | 1968/5825 [00:03<00:06, 612.42it/s]neighbours: dates:  35%|███▍      | 2030/5825 [00:03<00:06, 613.60it/s]neighbours: dates:  36%|███▌      | 2092/5825 [00:03<00:06, 612.80it/s]neighbours: dates:  37%|███▋      | 2154/5825 [00:03<00:05, 613.15it/s]neighbours: dates:  38%|███▊      | 2216/5825 [00:03<00:05, 615.00it/s]neighbours: dates:  39%|███▉      | 2278/5825 [00:03<00:05, 613.58it/s]neighbours: dates:  40%|████      | 2340/5825 [00:03<00:05, 613.86it/s]neighbours: dates:  41%|████      | 2402/5825 [00:03<00:05, 613.66it/s]neighbours: dates:  42%|████▏     | 2464/5825 [00:04<00:05, 612.08it/s]neighbours: dates:  43%|████▎     | 2526/5825 [00:04<00:05, 612.19it/s]neighbours: dates:  44%|████▍     | 2589/5825 [00:04<00:05, 614.70it/s]neighbours: dates:  46%|████▌     | 2651/5825 [00:04<00:05, 609.21it/s]neighbours: dates:  47%|████▋     | 2713/5825 [00:04<00:05, 609.50it/s]neighbours: dates:  48%|████▊     | 2775/5825 [00:04<00:04, 612.35it/s]neighbours: dates:  49%|████▊     | 2837/5825 [00:04<00:04, 613.78it/s]neighbours: dates:  50%|████▉     | 2899/5825 [00:04<00:04, 612.50it/s]neighbours: dates:  51%|█████     | 2961/5825 [00:04<00:04, 613.52it/s]neighbours: dates:  52%|█████▏    | 3023/5825 [00:04<00:04, 613.25it/s]neighbours: dates:  53%|█████▎    | 3085/5825 [00:05<00:04, 607.53it/s]neighbours: dates:  54%|█████▍    | 3147/5825 [00:05<00:04, 610.66it/s]neighbours: dates:  55%|█████▌    | 3209/5825 [00:05<00:04, 612.44it/s]neighbours: dates:  56%|█████▌    | 3271/5825 [00:05<00:04, 613.04it/s]neighbours: dates:  57%|█████▋    | 3333/5825 [00:05<00:04, 613.72it/s]neighbours: dates:  58%|█████▊    | 3396/5825 [00:05<00:03, 615.66it/s]neighbours: dates:  59%|█████▉    | 3458/5825 [00:05<00:03, 615.09it/s]neighbours: dates:  60%|██████    | 3520/5825 [00:05<00:03, 615.88it/s]neighbours: dates:  61%|██████▏   | 3582/5825 [00:05<00:03, 614.88it/s]neighbours: dates:  63%|██████▎   | 3644/5825 [00:05<00:03, 615.00it/s]neighbours: dates:  64%|██████▎   | 3706/5825 [00:06<00:03, 614.51it/s]neighbours: dates:  65%|██████▍   | 3768/5825 [00:06<00:03, 615.72it/s]neighbours: dates:  66%|██████▌   | 3830/5825 [00:06<00:03, 615.00it/s]neighbours: dates:  67%|██████▋   | 3892/5825 [00:06<00:03, 614.99it/s]neighbours: dates:  68%|██████▊   | 3954/5825 [00:06<00:03, 615.53it/s]neighbours: dates:  69%|██████▉   | 4017/5825 [00:06<00:02, 616.79it/s]neighbours: dates:  70%|███████   | 4079/5825 [00:06<00:02, 617.12it/s]neighbours: dates:  71%|███████   | 4141/5825 [00:06<00:02, 615.85it/s]neighbours: dates:  72%|███████▏  | 4203/5825 [00:06<00:02, 616.53it/s]neighbours: dates:  73%|███████▎  | 4265/5825 [00:06<00:02, 616.86it/s]neighbours: dates:  74%|███████▍  | 4327/5825 [00:07<00:02, 616.80it/s]neighbours: dates:  75%|███████▌  | 4389/5825 [00:07<00:02, 615.82it/s]neighbours: dates:  76%|███████▋  | 4451/5825 [00:07<00:02, 614.98it/s]neighbours: dates:  77%|███████▋  | 4513/5825 [00:07<00:02, 614.51it/s]neighbours: dates:  79%|███████▊  | 4575/5825 [00:07<00:02, 615.43it/s]neighbours: dates:  80%|███████▉  | 4637/5825 [00:07<00:01, 614.87it/s]neighbours: dates:  81%|████████  | 4699/5825 [00:07<00:01, 614.23it/s]neighbours: dates:  82%|████████▏ | 4761/5825 [00:07<00:01, 614.36it/s]neighbours: dates:  83%|████████▎ | 4823/5825 [00:07<00:01, 613.49it/s]neighbours: dates:  84%|████████▍ | 4885/5825 [00:07<00:01, 612.18it/s]neighbours: dates:  85%|████████▍ | 4947/5825 [00:08<00:01, 613.90it/s]neighbours: dates:  86%|████████▌ | 5009/5825 [00:08<00:01, 610.98it/s]neighbours: dates:  87%|████████▋ | 5072/5825 [00:08<00:01, 614.22it/s]neighbours: dates:  88%|████████▊ | 5134/5825 [00:08<00:01, 615.12it/s]neighbours: dates:  89%|████████▉ | 5197/5825 [00:08<00:01, 617.52it/s]neighbours: dates:  90%|█████████ | 5259/5825 [00:08<00:00, 618.07it/s]neighbours: dates:  91%|█████████▏| 5321/5825 [00:08<00:00, 617.94it/s]neighbours: dates:  92%|█████████▏| 5383/5825 [00:08<00:00, 616.87it/s]neighbours: dates:  93%|█████████▎| 5445/5825 [00:08<00:00, 616.71it/s]neighbours: dates:  95%|█████████▍| 5508/5825 [00:08<00:00, 618.48it/s]neighbours: dates:  96%|█████████▌| 5570/5825 [00:09<00:00, 616.98it/s]neighbours: dates:  97%|█████████▋| 5632/5825 [00:09<00:00, 616.45it/s]neighbours: dates:  98%|█████████▊| 5694/5825 [00:09<00:00, 615.54it/s]neighbours: dates:  99%|█████████▉| 5756/5825 [00:09<00:00, 612.29it/s]neighbours: dates: 100%|█████████▉| 5818/5825 [00:09<00:00, 613.75it/s]neighbours: dates: 100%|██████████| 5825/5825 [00:09<00:00, 612.30it/s]
+[+10m05s] ✓ Spatial neighbour features (9.6s)
+[+10m05s] ▶ Build features ...
+[+10m05s]   feature build on 623,275 rows (horizon=1, raw target) ...
+[+10m05s]     [1/4] target + gap ...
+[+10m05s]     [2/4] calendar features ...
+[+10m05s]     [3/4] per-mandi lags / rolling / spread / weather ...
+[+10m05s]     [4/4] dropping rows without a usable target ...
+[+10m05s]     kept 623,168/623,275 rows (100%)
+[+10m05s] ✓ Build features (0.5s)
+[+10m05s] ▶ Time split ...
+[+10m05s] ✓ Time split (0.0s)
+[+10m05s] train=429,926 valid=78,110 test=115,132 | 41 numeric features (incl. 3 spatial)
+[+10m05s] ▶ Prep matrices ...
+[+10m05s] ✓ Prep matrices (0.1s)
+[+10m05s] Training LightGBM (early stopping; logs every 200 rounds) ...
+[+10m05s] ▶ Train LightGBM ...
+[LightGBM] [Warning] bagging_freq is set=1, subsample_freq=0 will be ignored. Current value: bagging_freq=1
+[LightGBM] [Warning] bagging_fraction is set=0.8, subsample=1.0 will be ignored. Current value: bagging_fraction=0.8
+[LightGBM] [Warning] feature_fraction is set=0.8, colsample_bytree=1.0 will be ignored. Current value: feature_fraction=0.8
+[LightGBM] [Warning] bagging_freq is set=1, subsample_freq=0 will be ignored. Current value: bagging_freq=1
+[LightGBM] [Warning] bagging_fraction is set=0.8, subsample=1.0 will be ignored. Current value: bagging_fraction=0.8
+[LightGBM] [Warning] feature_fraction is set=0.8, colsample_bytree=1.0 will be ignored. Current value: feature_fraction=0.8
+[LightGBM] [Info] Auto-choosing row-wise multi-threading, the overhead of testing was 0.006024 seconds.
+You can set `force_row_wise=true` to remove the overhead.
+And if memory is not enough, you can set `force_col_wise=true`.
+[LightGBM] [Info] Total Bins 8852
+[LightGBM] [Info] Number of data points in the train set: 429926, number of used features: 42
+[LightGBM] [Warning] bagging_freq is set=1, subsample_freq=0 will be ignored. Current value: bagging_freq=1
+[LightGBM] [Warning] bagging_fraction is set=0.8, subsample=1.0 will be ignored. Current value: bagging_fraction=0.8
+[LightGBM] [Warning] feature_fraction is set=0.8, colsample_bytree=1.0 will be ignored. Current value: feature_fraction=0.8
+[LightGBM] [Info] Start training from score 1414.286011
+Training until validation scores don't improve for 120 rounds
+[200]	valid_0's l1: 43.6979
+[400]	valid_0's l1: 42.3253
+[600]	valid_0's l1: 41.6549
+[800]	valid_0's l1: 41.2429
+[1000]	valid_0's l1: 40.9337
+[1200]	valid_0's l1: 40.7275
+[1400]	valid_0's l1: 40.5229
+[1600]	valid_0's l1: 40.3858
+[1800]	valid_0's l1: 40.2724
+[2000]	valid_0's l1: 40.187
+[2200]	valid_0's l1: 40.0988
+[2400]	valid_0's l1: 40.0561
+[2600]	valid_0's l1: 40.0157
+[2800]	valid_0's l1: 39.96
+[3000]	valid_0's l1: 39.9252
+[3200]	valid_0's l1: 39.8958
+[3400]	valid_0's l1: 39.8689
+[3600]	valid_0's l1: 39.8417
+[3800]	valid_0's l1: 39.8242
+[4000]	valid_0's l1: 39.7901
+Did not meet early stopping. Best iteration is:
+[3980]	valid_0's l1: 39.7869
+[+15m29s] ✓ Train LightGBM (5m23s)
+[LightGBM] [Warning] bagging_freq is set=1, subsample_freq=0 will be ignored. Current value: bagging_freq=1
+[LightGBM] [Warning] feature_fraction is set=0.8, colsample_bytree=1.0 will be ignored. Current value: feature_fraction=0.8
+[LightGBM] [Warning] bagging_fraction is set=0.8, subsample=1.0 will be ignored. Current value: bagging_fraction=0.8
+  spatial_gbm_lightgbm@h1  MAE=50.67  RMSE=189.79  MAPE=2.42%  sMAPE=2.28%  R2=0.9549  (n=115132)
+Saved -> /Users/priyanshupriyank/Desktop/smart agri/artifacts/model_spatial_gbm_lightgbm.joblib
+[+15m40s] ✓ [h1] 4) SPATIAL GBM (GNN-lite) (5m45s)
+[+15m40s] ✓ ALL MODELS @ h1 (15m40s)
+[+15m40s] ################################################################
+[+15m40s] #  HORIZON 2/2: predicting 3 day(s) ahead
+[+15m40s] ################################################################
+[+15m40s] ▶ ALL MODELS @ h3 ...
+[+15m40s] ================================================================
+[+15m40s] HORIZON 2/2 [h3]  |  STEP 1/4: 1) BASELINES
+[+15m40s] ================================================================
+[+15m40s] ▶ [h3] 1) BASELINES ...
+[+15m40s] ▶ Load + merge CSVs (h=3) ...
+[+15m40s]   reading final_modal_price.csv ...
+[+15m41s]     modal rows=623,275; reading max + min ...
+[+15m41s]     merging modal+max+min on (date, apmc) ...
+[+15m41s]     merged rows=623,275  mandis=107  dates 2010-01-01..2025-12-12
+[+15m41s] ✓ Load + merge CSVs (h=3) (0.8s)
+[+15m41s] ▶ Build features ...
+[+15m41s]   feature build on 623,275 rows (horizon=3, raw target) ...
+[+15m41s]     [1/4] target + gap ...
+[+15m41s]     [2/4] calendar features ...
+[+15m41s]     [3/4] per-mandi lags / rolling / spread / weather ...
+[+15m41s]     [4/4] dropping rows without a usable target ...
+[+15m41s]     kept 622,954/623,275 rows (100%)
+[+15m41s] ✓ Build features (0.4s)
+[+15m41s] ▶ Time split (train<=2020, test>2022) ...
+[+15m41s] ✓ Time split (train<=2020, test>2022) (0.0s)
+[+15m41s] train=429,926  test=114,918
+[+15m41s] --- naive baselines ---
+  persistence_today@h3     MAE=193.65  RMSE=405.33  MAPE=8.75%  sMAPE=8.47%  R2=0.7945  (n=114918)
+  seasonal_naive_7d@h3     MAE=470.42  RMSE=782.01  MAPE=21.48%  sMAPE=20.12%  R2=0.2353  (n=114918)
+  rolling7d_mean@h3        MAE=308.82  RMSE=555.24  MAPE=14.00%  sMAPE=13.27%  R2=0.6145  (n=114918)
+[+15m41s] ▶ Assemble + impute feature matrices ...
+[+15m42s]   X_train=(429926, 38)  X_test=(114918, 38)  (38 feats)
+[+15m42s] ✓ Assemble + impute feature matrices (0.2s)
+[+15m42s] ▶ Train Ridge regression ...
+[+15m42s] ✓ Train Ridge regression (0.1s)
+  ridge_regression@h3      MAE=183.46  RMSE=360.12  MAPE=9.07%  sMAPE=8.65%  R2=0.8378  (n=114918)
+[+15m42s] RandomForest: 60 trees, max_depth=16 (capped for speed)
+[+15m42s] ▶ Train RandomForest ...
+[Parallel(n_jobs=-1)]: Using backend ThreadingBackend with 15 concurrent workers.
+[Parallel(n_jobs=-1)]: Done  20 tasks      | elapsed:   27.4s
+[Parallel(n_jobs=-1)]: Done  60 out of  60 | elapsed:  1.0min finished
+[+16m44s] ✓ Train RandomForest (1m02s)
+[Parallel(n_jobs=15)]: Using backend ThreadingBackend with 15 concurrent workers.
+[Parallel(n_jobs=15)]: Done  20 tasks      | elapsed:    0.0s
+[Parallel(n_jobs=15)]: Done  60 out of  60 | elapsed:    0.0s finished
+  random_forest@h3         MAE=150.86  RMSE=353.26  MAPE=7.15%  sMAPE=6.83%  R2=0.8439  (n=114918)
+
+Baseline summary:
+               model        MAE       RMSE    MAPE_%       R2
+persistence_today@h3 193.651850 405.332708  8.751519 0.794550
+seasonal_naive_7d@h3 470.419749 782.008497 21.477555 0.235274
+   rolling7d_mean@h3 308.816915 555.237210 14.004185 0.614486
+ ridge_regression@h3 183.455505 360.119490  9.069687 0.837828
+    random_forest@h3 150.857319 353.262582  7.146506 0.843945
+[+16m44s] ✓ [h3] 1) BASELINES (1m03s)
+[+16m44s] ================================================================
+[+16m44s] HORIZON 2/2 [h3]  |  STEP 2/4: 2) GRADIENT BOOSTING — LightGBM (primary)
+[+16m44s] ================================================================
+[+16m44s] ▶ [h3] 2) GRADIENT BOOSTING — LightGBM (primary) ...
+[+16m44s] ▶ Load + merge CSVs (h=3) ...
+[+16m44s]   reading final_modal_price.csv ...
+[+16m44s]     modal rows=623,275; reading max + min ...
+[+16m45s]     merging modal+max+min on (date, apmc) ...
+[+16m45s]     merged rows=623,275  mandis=107  dates 2010-01-01..2025-12-12
+[+16m45s] ✓ Load + merge CSVs (h=3) (0.7s)
+[+16m45s] ▶ Build features ...
+[+16m45s]   feature build on 623,275 rows (horizon=3, raw target) ...
+[+16m45s]     [1/4] target + gap ...
+[+16m45s]     [2/4] calendar features ...
+[+16m45s]     [3/4] per-mandi lags / rolling / spread / weather ...
+[+16m45s]     [4/4] dropping rows without a usable target ...
+[+16m45s]     kept 622,954/623,275 rows (100%)
+[+16m45s] ✓ Build features (0.4s)
+[+16m45s] ▶ Time split (train<=2020, valid<=2022, test>2022) ...
+[+16m45s] ✓ Time split (train<=2020, valid<=2022, test>2022) (0.0s)
+[+16m45s] train=429,926 valid=78,110 test=114,918 | 38 numeric + 1 categorical (apmc)
+[+16m45s] ▶ Prep matrices (categorical=apmc) ...
+[+16m45s] ✓ Prep matrices (categorical=apmc) (0.1s)
+[+16m45s] Training LightGBM (early stopping on valid; logs every 200 rounds) ...
+[+16m45s] ▶ Train LightGBM ...
+[LightGBM] [Warning] bagging_freq is set=1, subsample_freq=0 will be ignored. Current value: bagging_freq=1
+[LightGBM] [Warning] bagging_fraction is set=0.8, subsample=1.0 will be ignored. Current value: bagging_fraction=0.8
+[LightGBM] [Warning] feature_fraction is set=0.8, colsample_bytree=1.0 will be ignored. Current value: feature_fraction=0.8
+[LightGBM] [Warning] bagging_freq is set=1, subsample_freq=0 will be ignored. Current value: bagging_freq=1
+[LightGBM] [Warning] bagging_fraction is set=0.8, subsample=1.0 will be ignored. Current value: bagging_fraction=0.8
+[LightGBM] [Warning] feature_fraction is set=0.8, colsample_bytree=1.0 will be ignored. Current value: feature_fraction=0.8
+[LightGBM] [Info] Auto-choosing row-wise multi-threading, the overhead of testing was 0.004247 seconds.
+You can set `force_row_wise=true` to remove the overhead.
+And if memory is not enough, you can set `force_col_wise=true`.
+[LightGBM] [Info] Total Bins 8241
+[LightGBM] [Info] Number of data points in the train set: 429926, number of used features: 39
+[LightGBM] [Warning] bagging_freq is set=1, subsample_freq=0 will be ignored. Current value: bagging_freq=1
+[LightGBM] [Warning] bagging_fraction is set=0.8, subsample=1.0 will be ignored. Current value: bagging_fraction=0.8
+[LightGBM] [Warning] feature_fraction is set=0.8, colsample_bytree=1.0 will be ignored. Current value: feature_fraction=0.8
+[LightGBM] [Info] Start training from score 1414.286011
+Training until validation scores don't improve for 120 rounds
+[200]	valid_0's l1: 110.424
+[400]	valid_0's l1: 105.286
+[600]	valid_0's l1: 103.144
+[800]	valid_0's l1: 101.88
+[1000]	valid_0's l1: 101.211
+[1200]	valid_0's l1: 100.708
+[1400]	valid_0's l1: 100.367
+[1600]	valid_0's l1: 100.173
+[1800]	valid_0's l1: 100.045
+[2000]	valid_0's l1: 99.8854
+[2200]	valid_0's l1: 99.8333
+Early stopping, best iteration is:
+[2114]	valid_0's l1: 99.8143
+[+19m42s] ✓ Train LightGBM (2m56s)
+[+19m42s] Backend: lightgbm — evaluating on test ...
+[LightGBM] [Warning] bagging_freq is set=1, subsample_freq=0 will be ignored. Current value: bagging_freq=1
+[LightGBM] [Warning] feature_fraction is set=0.8, colsample_bytree=1.0 will be ignored. Current value: feature_fraction=0.8
+[LightGBM] [Warning] bagging_fraction is set=0.8, subsample=1.0 will be ignored. Current value: bagging_fraction=0.8
+  gbm_lightgbm@h3          MAE=132.81  RMSE=352.43  MAPE=5.95%  sMAPE=5.89%  R2=0.8447  (n=114918)
+
+Top 15 features:
+ apmc                 61224
+modal_roll30_std     28687
+modal_roll30_mean    25508
+doy_sin              22150
+modal_lag30          20861
+modal_lag14          20743
+modal_roll14_std     20537
+modal_price          19734
+modal_pct1           19002
+dayofyear            18947
+doy_cos              18643
+modal_diff1          18038
+modal_roll7_std      17802
+modal_diff7          14032
+min_price            13948
+Saved -> /Users/priyanshupriyank/Desktop/smart agri/artifacts/model_gbm_lightgbm_h3.joblib
+[+19m45s] ✓ [h3] 2) GRADIENT BOOSTING — LightGBM (primary) (3m01s)
+[+19m45s] ================================================================
+[+19m45s] HORIZON 2/2 [h3]  |  STEP 3/4: 3) GRADIENT BOOSTING — XGBoost
+[+19m45s] ================================================================
+[+19m45s] ▶ [h3] 3) GRADIENT BOOSTING — XGBoost ...
+[+19m45s] ▶ Load + merge CSVs (h=3) ...
+[+19m45s]   reading final_modal_price.csv ...
+[+19m46s]     modal rows=623,275; reading max + min ...
+[+19m46s]     merging modal+max+min on (date, apmc) ...
+[+19m46s]     merged rows=623,275  mandis=107  dates 2010-01-01..2025-12-12
+[+19m46s] ✓ Load + merge CSVs (h=3) (0.8s)
+[+19m46s] ▶ Build features ...
+[+19m46s]   feature build on 623,275 rows (horizon=3, raw target) ...
+[+19m46s]     [1/4] target + gap ...
+[+19m46s]     [2/4] calendar features ...
+[+19m46s]     [3/4] per-mandi lags / rolling / spread / weather ...
+[+19m46s]     [4/4] dropping rows without a usable target ...
+[+19m46s]     kept 622,954/623,275 rows (100%)
+[+19m46s] ✓ Build features (0.4s)
+[+19m46s] ▶ Time split (train<=2020, valid<=2022, test>2022) ...
+[+19m46s] ✓ Time split (train<=2020, valid<=2022, test>2022) (0.0s)
+[+19m46s] train=429,926 valid=78,110 test=114,918 | 38 numeric + 1 categorical (apmc)
+[+19m46s] ▶ Prep matrices (float32, categorical=apmc) ...
+[+19m47s] ✓ Prep matrices (float32, categorical=apmc) (0.1s)
+[+19m47s] Training XGBoost (hist booster, early stopping on valid; logs every 200 rounds) ...
+[+19m47s] ▶ Train XGBoost ...
+[0]	validation_0-mae:531.93400
+[200]	validation_0-mae:116.02020
+[400]	validation_0-mae:110.73579
+[600]	validation_0-mae:107.99939
+[800]	validation_0-mae:106.45223
+[1000]	validation_0-mae:105.74107
+[1200]	validation_0-mae:105.04619
+[1400]	validation_0-mae:104.65752
+[1600]	validation_0-mae:104.24943
+[1800]	validation_0-mae:103.87782
+[2000]	validation_0-mae:103.63409
+[2200]	validation_0-mae:103.56332
+[2400]	validation_0-mae:103.38144
+[2600]	validation_0-mae:103.35970
+[2800]	validation_0-mae:103.26065
+[3000]	validation_0-mae:103.23240
+[3200]	validation_0-mae:103.15906
+[3400]	validation_0-mae:103.07654
+[3600]	validation_0-mae:103.03408
+[3800]	validation_0-mae:103.02707
+[3833]	validation_0-mae:103.02676
+[+22m36s] ✓ Train XGBoost (2m49s)
+[+22m36s]   best_iteration=3714 (early-stopped)
+[+22m36s] Evaluating on test ...
+  gbm_xgboost@h3           MAE=141.24  RMSE=363.82  MAPE=6.18%  sMAPE=6.21%  R2=0.8345  (n=114918)
+
+Top 15 features:
+ modal_price          0.278839
+min_price            0.092750
+max_price            0.054668
+modal_pct1           0.054445
+modal_diff1          0.049681
+modal_lag1           0.034290
+modal_roll7_std      0.027525
+modal_roll30_mean    0.027061
+apmc                 0.024625
+month_sin            0.019546
+month_cos            0.019049
+modal_roll30_std     0.017872
+modal_roll14_std     0.017768
+modal_diff7          0.016897
+modal_lag14          0.015972
+Saved -> /Users/priyanshupriyank/Desktop/smart agri/artifacts/model_gbm_xgboost_h3.joblib
+[+22m37s] ✓ [h3] 3) GRADIENT BOOSTING — XGBoost (2m51s)
+[+22m37s] ================================================================
+[+22m37s] HORIZON 2/2 [h3]  |  STEP 4/4: 4) SPATIAL GBM (GNN-lite)
+[+22m37s] ================================================================
+[+22m37s] ▶ [h3] 4) SPATIAL GBM (GNN-lite) ...
+[+22m37s] ▶ Load + merge CSVs (h=3) ...
+[+22m37s]   reading final_modal_price.csv ...
+[+22m37s]     modal rows=623,275; reading max + min ...
+[+22m38s]     merging modal+max+min on (date, apmc) ...
+[+22m38s]     merged rows=623,275  mandis=107  dates 2010-01-01..2025-12-12
+[+22m38s] ✓ Load + merge CSVs (h=3) (0.8s)
+[+22m38s] Spatial neighbour features (k=5) — two bars below (mandis, then dates):
+[+22m38s] ▶ Spatial neighbour features ...
+neighbours: mandis:   0%|          | 0/107 [00:00<?, ?it/s]neighbours: mandis: 100%|██████████| 107/107 [00:00<00:00, 67548.24it/s]
+neighbours: dates:   0%|          | 0/5825 [00:00<?, ?it/s]neighbours: dates:   1%|          | 53/5825 [00:00<00:10, 527.80it/s]neighbours: dates:   2%|▏         | 116/5825 [00:00<00:09, 585.58it/s]neighbours: dates:   3%|▎         | 180/5825 [00:00<00:09, 608.05it/s]neighbours: dates:   4%|▍         | 244/5825 [00:00<00:09, 619.27it/s]neighbours: dates:   5%|▌         | 307/5825 [00:00<00:08, 621.02it/s]neighbours: dates:   6%|▋         | 370/5825 [00:00<00:08, 620.70it/s]neighbours: dates:   7%|▋         | 434/5825 [00:00<00:08, 624.23it/s]neighbours: dates:   9%|▊         | 498/5825 [00:00<00:08, 626.59it/s]neighbours: dates:  10%|▉         | 561/5825 [00:00<00:08, 627.53it/s]neighbours: dates:  11%|█         | 625/5825 [00:01<00:08, 630.56it/s]neighbours: dates:  12%|█▏        | 689/5825 [00:01<00:08, 629.59it/s]neighbours: dates:  13%|█▎        | 752/5825 [00:01<00:08, 627.93it/s]neighbours: dates:  14%|█▍        | 816/5825 [00:01<00:07, 630.77it/s]neighbours: dates:  15%|█▌        | 880/5825 [00:01<00:07, 632.01it/s]neighbours: dates:  16%|█▌        | 944/5825 [00:01<00:07, 631.45it/s]neighbours: dates:  17%|█▋        | 1008/5825 [00:01<00:07, 631.26it/s]neighbours: dates:  18%|█▊        | 1072/5825 [00:01<00:07, 632.46it/s]neighbours: dates:  20%|█▉        | 1136/5825 [00:01<00:07, 632.17it/s]neighbours: dates:  21%|██        | 1200/5825 [00:01<00:07, 632.75it/s]neighbours: dates:  22%|██▏       | 1264/5825 [00:02<00:07, 630.61it/s]neighbours: dates:  23%|██▎       | 1328/5825 [00:02<00:07, 630.18it/s]neighbours: dates:  24%|██▍       | 1392/5825 [00:02<00:07, 627.43it/s]neighbours: dates:  25%|██▍       | 1455/5825 [00:02<00:06, 625.29it/s]neighbours: dates:  26%|██▌       | 1519/5825 [00:02<00:06, 627.96it/s]neighbours: dates:  27%|██▋       | 1582/5825 [00:02<00:06, 624.03it/s]neighbours: dates:  28%|██▊       | 1646/5825 [00:02<00:06, 625.84it/s]neighbours: dates:  29%|██▉       | 1710/5825 [00:02<00:06, 629.31it/s]neighbours: dates:  30%|███       | 1774/5825 [00:02<00:06, 630.71it/s]neighbours: dates:  32%|███▏      | 1838/5825 [00:02<00:06, 632.20it/s]neighbours: dates:  33%|███▎      | 1902/5825 [00:03<00:06, 631.46it/s]neighbours: dates:  34%|███▍      | 1966/5825 [00:03<00:06, 632.46it/s]neighbours: dates:  35%|███▍      | 2030/5825 [00:03<00:05, 633.59it/s]neighbours: dates:  36%|███▌      | 2094/5825 [00:03<00:05, 633.36it/s]neighbours: dates:  37%|███▋      | 2158/5825 [00:03<00:05, 634.72it/s]neighbours: dates:  38%|███▊      | 2222/5825 [00:03<00:05, 631.79it/s]neighbours: dates:  39%|███▉      | 2286/5825 [00:03<00:05, 632.01it/s]neighbours: dates:  40%|████      | 2350/5825 [00:03<00:05, 632.76it/s]neighbours: dates:  41%|████▏     | 2414/5825 [00:03<00:05, 631.06it/s]neighbours: dates:  43%|████▎     | 2478/5825 [00:03<00:05, 631.06it/s]neighbours: dates:  44%|████▎     | 2542/5825 [00:04<00:05, 630.45it/s]neighbours: dates:  45%|████▍     | 2606/5825 [00:04<00:05, 630.99it/s]neighbours: dates:  46%|████▌     | 2670/5825 [00:04<00:04, 632.77it/s]neighbours: dates:  47%|████▋     | 2734/5825 [00:04<00:04, 632.39it/s]neighbours: dates:  48%|████▊     | 2798/5825 [00:04<00:04, 631.68it/s]neighbours: dates:  49%|████▉     | 2862/5825 [00:04<00:04, 626.94it/s]neighbours: dates:  50%|█████     | 2926/5825 [00:04<00:04, 628.32it/s]neighbours: dates:  51%|█████▏    | 2989/5825 [00:04<00:04, 627.97it/s]neighbours: dates:  52%|█████▏    | 3052/5825 [00:04<00:04, 627.22it/s]neighbours: dates:  53%|█████▎    | 3116/5825 [00:04<00:04, 630.41it/s]neighbours: dates:  55%|█████▍    | 3180/5825 [00:05<00:04, 628.96it/s]neighbours: dates:  56%|█████▌    | 3243/5825 [00:05<00:04, 626.61it/s]neighbours: dates:  57%|█████▋    | 3306/5825 [00:05<00:04, 624.15it/s]neighbours: dates:  58%|█████▊    | 3369/5825 [00:05<00:03, 624.12it/s]neighbours: dates:  59%|█████▉    | 3432/5825 [00:05<00:03, 625.52it/s]neighbours: dates:  60%|██████    | 3497/5825 [00:05<00:03, 630.14it/s]neighbours: dates:  61%|██████    | 3561/5825 [00:05<00:03, 630.33it/s]neighbours: dates:  62%|██████▏   | 3625/5825 [00:05<00:03, 627.83it/s]neighbours: dates:  63%|██████▎   | 3688/5825 [00:05<00:03, 625.67it/s]neighbours: dates:  64%|██████▍   | 3751/5825 [00:05<00:03, 625.58it/s]neighbours: dates:  65%|██████▌   | 3814/5825 [00:06<00:03, 624.96it/s]neighbours: dates:  67%|██████▋   | 3877/5825 [00:06<00:03, 626.14it/s]neighbours: dates:  68%|██████▊   | 3942/5825 [00:06<00:02, 630.89it/s]neighbours: dates:  69%|██████▉   | 4006/5825 [00:06<00:02, 631.74it/s]neighbours: dates:  70%|██████▉   | 4070/5825 [00:06<00:02, 631.37it/s]neighbours: dates:  71%|███████   | 4134/5825 [00:06<00:02, 630.48it/s]neighbours: dates:  72%|███████▏  | 4198/5825 [00:06<00:02, 632.39it/s]neighbours: dates:  73%|███████▎  | 4262/5825 [00:06<00:02, 630.86it/s]neighbours: dates:  74%|███████▍  | 4326/5825 [00:06<00:02, 626.62it/s]neighbours: dates:  75%|███████▌  | 4389/5825 [00:06<00:02, 627.62it/s]neighbours: dates:  76%|███████▋  | 4452/5825 [00:07<00:02, 626.30it/s]neighbours: dates:  78%|███████▊  | 4515/5825 [00:07<00:02, 626.84it/s]neighbours: dates:  79%|███████▊  | 4578/5825 [00:07<00:01, 626.33it/s]neighbours: dates:  80%|███████▉  | 4641/5825 [00:07<00:01, 626.34it/s]neighbours: dates:  81%|████████  | 4704/5825 [00:07<00:01, 623.51it/s]neighbours: dates:  82%|████████▏ | 4767/5825 [00:07<00:01, 620.09it/s]neighbours: dates:  83%|████████▎ | 4830/5825 [00:07<00:01, 616.87it/s]neighbours: dates:  84%|████████▍ | 4893/5825 [00:07<00:01, 618.14it/s]neighbours: dates:  85%|████████▌ | 4957/5825 [00:07<00:01, 623.30it/s]neighbours: dates:  86%|████████▌ | 5020/5825 [00:08<00:01, 622.19it/s]neighbours: dates:  87%|████████▋ | 5083/5825 [00:08<00:01, 618.97it/s]neighbours: dates:  88%|████████▊ | 5145/5825 [00:08<00:01, 618.83it/s]neighbours: dates:  89%|████████▉ | 5209/5825 [00:08<00:00, 622.75it/s]neighbours: dates:  91%|█████████ | 5272/5825 [00:08<00:00, 623.29it/s]neighbours: dates:  92%|█████████▏| 5336/5825 [00:08<00:00, 626.97it/s]neighbours: dates:  93%|█████████▎| 5399/5825 [00:08<00:00, 625.59it/s]neighbours: dates:  94%|█████████▍| 5462/5825 [00:08<00:00, 624.92it/s]neighbours: dates:  95%|█████████▍| 5525/5825 [00:08<00:00, 624.82it/s]neighbours: dates:  96%|█████████▌| 5588/5825 [00:08<00:00, 624.87it/s]neighbours: dates:  97%|█████████▋| 5651/5825 [00:09<00:00, 625.25it/s]neighbours: dates:  98%|█████████▊| 5715/5825 [00:09<00:00, 627.86it/s]neighbours: dates:  99%|█████████▉| 5779/5825 [00:09<00:00, 630.70it/s]neighbours: dates: 100%|██████████| 5825/5825 [00:09<00:00, 627.16it/s]
+[+22m47s] ✓ Spatial neighbour features (9.3s)
+[+22m47s] ▶ Build features ...
+[+22m47s]   feature build on 623,275 rows (horizon=3, raw target) ...
+[+22m47s]     [1/4] target + gap ...
+[+22m47s]     [2/4] calendar features ...
+[+22m47s]     [3/4] per-mandi lags / rolling / spread / weather ...
+[+22m48s]     [4/4] dropping rows without a usable target ...
+[+22m48s]     kept 622,954/623,275 rows (100%)
+[+22m48s] ✓ Build features (0.4s)
+[+22m48s] ▶ Time split ...
+[+22m48s] ✓ Time split (0.0s)
+[+22m48s] train=429,926 valid=78,110 test=114,918 | 41 numeric features (incl. 3 spatial)
+[+22m48s] ▶ Prep matrices ...
+[+22m48s] ✓ Prep matrices (0.1s)
+[+22m48s] Training LightGBM (early stopping; logs every 200 rounds) ...
+[+22m48s] ▶ Train LightGBM ...
+[LightGBM] [Warning] bagging_freq is set=1, subsample_freq=0 will be ignored. Current value: bagging_freq=1
+[LightGBM] [Warning] bagging_fraction is set=0.8, subsample=1.0 will be ignored. Current value: bagging_fraction=0.8
+[LightGBM] [Warning] feature_fraction is set=0.8, colsample_bytree=1.0 will be ignored. Current value: feature_fraction=0.8
+[LightGBM] [Warning] bagging_freq is set=1, subsample_freq=0 will be ignored. Current value: bagging_freq=1
+[LightGBM] [Warning] bagging_fraction is set=0.8, subsample=1.0 will be ignored. Current value: bagging_fraction=0.8
+[LightGBM] [Warning] feature_fraction is set=0.8, colsample_bytree=1.0 will be ignored. Current value: feature_fraction=0.8
+[LightGBM] [Info] Auto-choosing row-wise multi-threading, the overhead of testing was 0.006172 seconds.
+You can set `force_row_wise=true` to remove the overhead.
+And if memory is not enough, you can set `force_col_wise=true`.
+[LightGBM] [Info] Total Bins 8852
+[LightGBM] [Info] Number of data points in the train set: 429926, number of used features: 42
+[LightGBM] [Warning] bagging_freq is set=1, subsample_freq=0 will be ignored. Current value: bagging_freq=1
+[LightGBM] [Warning] bagging_fraction is set=0.8, subsample=1.0 will be ignored. Current value: bagging_fraction=0.8
+[LightGBM] [Warning] feature_fraction is set=0.8, colsample_bytree=1.0 will be ignored. Current value: feature_fraction=0.8
+[LightGBM] [Info] Start training from score 1414.286011
+Training until validation scores don't improve for 120 rounds
+[200]	valid_0's l1: 109.951
+[400]	valid_0's l1: 104.824
+[600]	valid_0's l1: 102.958
+[800]	valid_0's l1: 101.848
+[1000]	valid_0's l1: 101.345
+[1200]	valid_0's l1: 100.919
+[1400]	valid_0's l1: 100.533
+[1600]	valid_0's l1: 100.396
+[1800]	valid_0's l1: 100.195
+[2000]	valid_0's l1: 100.089
+[2200]	valid_0's l1: 100.097
+Early stopping, best iteration is:
+[2103]	valid_0's l1: 100.079
+[+25m42s] ✓ Train LightGBM (2m54s)
+[LightGBM] [Warning] bagging_freq is set=1, subsample_freq=0 will be ignored. Current value: bagging_freq=1
+[LightGBM] [Warning] feature_fraction is set=0.8, colsample_bytree=1.0 will be ignored. Current value: feature_fraction=0.8
+[LightGBM] [Warning] bagging_fraction is set=0.8, subsample=1.0 will be ignored. Current value: bagging_fraction=0.8
+  spatial_gbm_lightgbm@h3  MAE=133.66  RMSE=354.11  MAPE=5.98%  sMAPE=5.92%  R2=0.8432  (n=114918)
+Saved -> /Users/priyanshupriyank/Desktop/smart agri/artifacts/model_spatial_gbm_lightgbm_h3.joblib
+[+25m45s] ✓ [h3] 4) SPATIAL GBM (GNN-lite) (3m08s)
+[+25m45s] ✓ ALL MODELS @ h3 (10m05s)
+
+==============================================================================
+  SMART-AGRI MODEL RESULTS  (test set; lower MAE/MAPE = better, R2 -> 1)
+==============================================================================
+Target: RAW next-day modal price (no target smoothing).
+Metrics: MAE & RMSE in Rs/quintal | MAPE & sMAPE in % | R2 in [0,1]
+Groups below are segregated by HORIZON (days ahead).
+
+------------------------------------------------------------------------------
+HORIZON = 1 day(s) ahead
+------------------------------------------------------------------------------
+model                         MAE     RMSE   MAPE%  sMAPE%      R2        n
+gbm_lightgbm                50.44   190.17    2.40    2.27  0.9548   115132
+spatial_gbm_lightgbm        50.67   189.79    2.42    2.28  0.9549   115132
+gbm_xgboost                 57.14   200.08    2.59    2.48  0.9499   115132
+random_forest               60.10   192.01    2.90    2.74  0.9539   115132
+ridge_regression            74.40   192.69    3.73    3.60  0.9536   115132
+persistence_today           75.23   202.01    3.50    3.36  0.9490   115132
+rolling7d_mean             221.58   418.86   10.03    9.57  0.7805   115132
+seasonal_naive_7d          408.49   710.87   18.50   17.49  0.3679   115132
+>> best: gbm_lightgbm (MAE=50.44, MAPE=2.40%, R2=0.9548)
+
+------------------------------------------------------------------------------
+HORIZON = 3 day(s) ahead
+------------------------------------------------------------------------------
+model                         MAE     RMSE   MAPE%  sMAPE%      R2        n
+gbm_lightgbm               132.81   352.43    5.95    5.89  0.8447   114918
+spatial_gbm_lightgbm       133.66   354.11    5.98    5.92  0.8432   114918
+gbm_xgboost                141.24   363.82    6.18    6.21  0.8345   114918
+random_forest              150.86   353.26    7.15    6.83  0.8439   114918
+ridge_regression           183.46   360.12    9.07    8.65  0.8378   114918
+persistence_today          193.65   405.33    8.75    8.47  0.7945   114918
+rolling7d_mean             308.82   555.24   14.00   13.27  0.6145   114918
+seasonal_naive_7d          470.42   782.01   21.48   20.12  0.2353   114918
+· · · GNN benchmark · · ·
+StemGNN (notebook*)        322.04   488.94   14.45       -  0.6590        -
+T-GCN (notebook*)          428.08   606.85   19.83       -  0.4750        -
+>> best: gbm_lightgbm (MAE=132.81, MAPE=5.95%, R2=0.8447)
+
+* GNN notebook trained on a 7-day-SMOOTHED target (an easier
+  task than our raw-target one), yet our models still beat it.
+[+25m45s] Results written to /Users/priyanshupriyank/Desktop/smart agri/artifacts/results.txt
