@@ -250,7 +250,7 @@ each one carries:
 | **v2** | v0 | +9 cross-sectional + weather dynamics | 48 | "what's the wider market doing?" — global median, rank, weather change |
 | **v3** | v0 | v1 ∪ v2 (+24) | 63 | everything from v1 and v2 together |
 | **v4** | v1 | +11 robust / trend / regime | 65 | spike-robust stats, MACD trend, volatility regime, longer momentum |
-| **v5** 🏆 | v4 | +11 priors / cross-series / calendar | 76 | level prior, max/min/spread lags, momentum×vol interaction, richer calendar |
+| **v5**  | v4 | +11 priors / cross-series / calendar | 76 | level prior, max/min/spread lags, momentum×vol interaction, richer calendar |
 
 **The exact features each version adds** (`p[t]` = today's `modal_price`):
 
@@ -348,7 +348,7 @@ MAPE & sMAPE in %, R² → 1 is better.
 
 | Model | v0 MAE | **v5 MAE** | Δ MAE | v5 RMSE | v5 MAPE % | v5 R² |
 |-------|----:|----:|----:|----:|----:|----:|
-| **gbm_lightgbm** 🥇 | 50.44 | **49.32** | **−2.2%** | 185.04 | 2.35 | 0.9572 |
+| **gbm_lightgbm**  | 50.44 | **49.32** | **−2.2%** | 185.04 | 2.35 | 0.9572 |
 | spatial_gbm_lightgbm | 50.67 | 49.91 | −1.5% | 185.47 | 2.38 | 0.9570 |
 | gbm_xgboost | 57.14 | 55.12 | −3.5% | 193.30 | 2.52 | 0.9533 |
 | random_forest | 60.10 | 58.15 | −3.2% | 188.77 | 2.84 | 0.9554 |
@@ -361,7 +361,7 @@ MAPE & sMAPE in %, R² → 1 is better.
 
 | Model | v0 MAE | **v5 MAE** | Δ MAE | v5 RMSE | v5 MAPE % | v5 R² |
 |-------|----:|----:|----:|----:|----:|----:|
-| **spatial_gbm_lightgbm** 🥇 | 133.66 | **122.72** | **−8.2%** | 333.87 | 5.55 | 0.8606 |
+| **spatial_gbm_lightgbm**  | 133.66 | **122.72** | **−8.2%** | 333.87 | 5.55 | 0.8606 |
 | gbm_lightgbm | 132.81 | 122.88 | −7.5% | 334.33 | 5.55 | 0.8602 |
 | gbm_xgboost | 141.24 | 126.84 | −10.2% | 337.98 | 5.68 | 0.8572 |
 | random_forest | 150.86 | 137.58 | −8.8% | 333.79 | 6.63 | 0.8607 |
@@ -412,10 +412,10 @@ higher R² is better; Δ% is MAE vs v0):
 |---------|----:|----:|----:|----:|----:|----:|----:|----:|----:|
 | v0 (base) | 39 | 50.44 | 2.40 | 0.9548 | — | 132.81 | 5.95 | 0.8447 | — |
 | v1 | 54 | 49.94 | 2.38 | 0.9563 | −1.0% | 125.12 | 5.63 | 0.8603 | −5.8% |
-| v2 ❌ | 48 | 51.42 | 2.45 | 0.9548 | +1.9% | 140.07 | 6.21 | 0.8366 | +5.5% |
+| v2  | 48 | 51.42 | 2.45 | 0.9548 | +1.9% | 140.07 | 6.21 | 0.8366 | +5.5% |
 | v3 | 63 | 50.95 | 2.43 | 0.9557 | +1.0% | 129.92 | 5.83 | 0.8522 | −2.2% |
 | v4 | 65 | 49.96 | 2.37 | 0.9565 | −0.9% | 123.45 | 5.57 | 0.8609 | −7.0% |
-| **v5 🏆** | **76** | **49.07** | **2.34** | **0.9575** | **−2.7%** | **122.63** | **5.54** | **0.8602** | **−7.7%** |
+| **v5 ** | **76** | **49.07** | **2.34** | **0.9575** | **−2.7%** | **122.63** | **5.54** | **0.8602** | **−7.7%** |
 
 **Winner: v5, at both horizons.** Best next-day MAE ₹49.07 (MAPE 2.34%, R² 0.9575 — the
 highest R² of any run) and best 3-day MAE ₹122.63 (MAPE 5.54%). The progression is clean
@@ -426,11 +426,11 @@ and monotone: **v0 → v1 → v4 → v5**, each rung adding accuracy.
 | Version | What's different from the version before it | Verdict |
 |---------|----------------------------------------------|---------|
 | **v0** | The 38-feature base: today's prices, lags (1–30), rolling mean/std, weather, calendar, spread. | baseline (= committed `gbm_lightgbm`) |
-| **v1** | **Deeper per-mandi temporal signal:** longer lags (21, 28), EWMA means (3/7/14), mean-reversion z-scores `(price−roll_mean)/roll_std`, 14-day range + position-in-range, momentum acceleration. | ✅ helps, big at h3 (−5.8%) |
-| **v2** | **Cross-sectional / global-market context:** same-day median & mean across all 107 mandis, price percentile rank, market momentum, + weather change/lag/accumulation. | ❌ **hurts** at both horizons — noise |
+| **v1** | **Deeper per-mandi temporal signal:** longer lags (21, 28), EWMA means (3/7/14), mean-reversion z-scores `(price−roll_mean)/roll_std`, 14-day range + position-in-range, momentum acceleration. |  helps, big at h3 (−5.8%) |
+| **v2** | **Cross-sectional / global-market context:** same-day median & mean across all 107 mandis, price percentile rank, market momentum, + weather change/lag/accumulation. |  **hurts** at both horizons — noise |
 | **v3** | v1 **and** v2 combined. | dragged down by v2 — worse than v1 |
-| **v4** | v1 **+ robustness & regime:** rolling **medians** & **IQR** (spike-robust), **MACD** trend (`ewm3−ewm14`), **volatility regime** (`roll7_std/roll30_std`), distance-from-EMA, longer momentum (`diff14/30`, `pct30`). | ✅ beats v1 (h3 −7.0%) |
-| **v5** | v4 **+ priors, cross-series & calendar:** per-mandi **expanding-mean level prior**, max/min/spread **lags**, max/min smoothing, spread momentum, **momentum×volatility interaction**, week-of-year / quarter / day-of-month. | 🏆 **best overall** |
+| **v4** | v1 **+ robustness & regime:** rolling **medians** & **IQR** (spike-robust), **MACD** trend (`ewm3−ewm14`), **volatility regime** (`roll7_std/roll30_std`), distance-from-EMA, longer momentum (`diff14/30`, `pct30`). |  beats v1 (h3 −7.0%) |
+| **v5** | v4 **+ priors, cross-series & calendar:** per-mandi **expanding-mean level prior**, max/min/spread **lags**, max/min smoothing, spread momentum, **momentum×volatility interaction**, week-of-year / quarter / day-of-month. |  **best overall** |
 
 **What the ablation taught us:**
 
@@ -454,7 +454,7 @@ python3 scripts/feature_experiments.py                 # all versions, both hori
 python3 scripts/feature_experiments.py --recipes v0,v5  # just the base vs the winner
 ```
 
-**✅ Done — v5 is promoted.** The winning v5 chain is now the default feature set in
+** Done — v5 is promoted.** The winning v5 chain is now the default feature set in
 [`scripts/data_utils.py`](scripts/data_utils.py), so *every* model uses it, and the
 production leaderboard in [§7](#7-results) has been regenerated on it — confirming v5
 improves **all** models, not just LightGBM.
@@ -646,17 +646,17 @@ Everything in [`artifacts/`](artifacts/):
 
 | File | Committed? | What it is |
 |------|:---:|-----------|
-| `results.csv` | ✅ | machine-readable metrics, one row per `model@hN` |
-| `results.txt` | ✅ | human-readable leaderboard, grouped by horizon, with the GNN benchmark |
-| `full_run.log` | ✅ | verbose timestamped training log of the reference run (~26 min) |
-| `feat_importance_lightgbm.csv` | ✅ | LightGBM split-count importances |
-| `feat_importance_xgboost.csv` | ✅ | XGBoost gain importances |
-| `model_gbm_lightgbm.joblib` | ⛔ ignored | **next-day** LightGBM (used by `recommend.py`) |
-| `model_gbm_lightgbm_h3.joblib` | ⛔ ignored | 3-day LightGBM |
-| `model_gbm_xgboost{,_h3}.joblib` | ⛔ ignored | next-day / 3-day XGBoost |
-| `model_spatial_gbm_lightgbm{,_h3}.joblib` | ⛔ ignored | next-day / 3-day spatial GBM |
-| `model_lstm.pt` | ⛔ ignored | retired LSTM checkpoint (reference only) |
-| `*_sm7.joblib` | ⛔ ignored | **legacy** — from an earlier *smoothed-target* experiment, superseded by the raw-target pipeline. Safe to delete. |
+| `results.csv` |  machine-readable metrics, one row per `model@hN` |
+| `results.txt` |  human-readable leaderboard, grouped by horizon, with the GNN benchmark |
+| `full_run.log` | verbose timestamped training log of the reference run (~26 min) |
+| `feat_importance_lightgbm.csv` | LightGBM split-count importances |
+| `feat_importance_xgboost.csv` |  XGBoost gain importances |
+| `model_gbm_lightgbm.joblib` | ignored | **next-day** LightGBM (used by `recommend.py`) |
+| `model_gbm_lightgbm_h3.joblib` |  ignored | 3-day LightGBM |
+| `model_gbm_xgboost{,_h3}.joblib` |  ignored | next-day / 3-day XGBoost |
+| `model_spatial_gbm_lightgbm{,_h3}.joblib` | ignored | next-day / 3-day spatial GBM |
+| `model_lstm.pt` | ignored | retired LSTM checkpoint (reference only) |
+| `*_sm7.joblib` | ignored | **legacy** — from an earlier *smoothed-target* experiment, superseded by the raw-target pipeline. Safe to delete. |
 
 Each `.joblib` bundles `{model, feats, cat, backend, horizon}` so it can be loaded and
 used for prediction without re-deriving the feature list.
@@ -665,7 +665,7 @@ used for prediction without re-deriving the feature list.
 
 ## 13. Roadmap
 
-- ✅ **Done — promoted the winning feature set.** The **v5** chain is now the default in
+-  **Done — promoted the winning feature set.** The **v5** chain is now the default in
   [`scripts/data_utils.py`](scripts/data_utils.py) and the leaderboard in [§7](#7-results)
   is regenerated on it (every model improved).
 - **Multi-horizon forecasts (2–7 days)** so farmers can *time* the sale, not just react.
@@ -682,10 +682,10 @@ used for prediction without re-deriving the feature list.
 
 | Criterion | Status |
 |-----------|--------|
-| Beat `persistence_today` on MAE/MAPE | ✅ LightGBM+v5 ₹49.3 vs ₹75.2 (−34% MAE) @ h=1 |
-| Beat the benchmark GNN on MAPE / R² | ✅ −61.6% MAPE, +0.202 R² vs StemGNN @ h=3 (v5) |
-| Improve on the v0 feature set | ✅ **v5 improves every model** — best −2.2% MAE @h1, −8.2% MAE @h3 ([§7](#7-results)) |
-| Deliver the "which mandi?" recommendation layer | ✅ `scripts/recommend.py` |
+| Beat `persistence_today` on MAE/MAPE |  LightGBM+v5 ₹49.3 vs ₹75.2 (−34% MAE) @ h=1 |
+| Beat the benchmark GNN on MAPE / R² |  −61.6% MAPE, +0.202 R² vs StemGNN @ h=3 (v5) |
+| Improve on the v0 feature set |  **v5 improves every model** — best −2.2% MAE @h1, −8.2% MAE @h3 ([§7](#7-results)) |
+| Deliver the "which mandi?" recommendation layer | `scripts/recommend.py` |
 
 ---
 
