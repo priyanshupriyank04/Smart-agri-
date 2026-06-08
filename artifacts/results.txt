@@ -9,24 +9,32 @@ Groups below are segregated by HORIZON (days ahead).
 HORIZON = 1 day(s) ahead
 ------------------------------------------------------------------------------
 model                         MAE     RMSE   MAPE%  sMAPE%      R2        n
-gbm_lightgbm                50.44   190.17    2.40    2.27  0.9548   115132
-spatial_gbm_lightgbm        50.67   189.79    2.42    2.28  0.9549   115132
-gbm_xgboost                 57.14   200.08    2.59    2.48  0.9499   115132
-random_forest               60.10   192.01    2.90    2.74  0.9539   115132
-ridge_regression            74.40   192.69    3.73    3.60  0.9536   115132
+gbm_lightgbm                49.32   185.04    2.35    2.22  0.9572   115132
+spatial_gbm_lightgbm        49.91   185.47    2.38    2.23  0.9570   115132
+gbm_xgboost                 55.12   193.30    2.52    2.40  0.9533   115132
+random_forest               58.15   188.77    2.84    2.67  0.9554   115132
+ridge_regression            69.64   188.12    3.53    3.35  0.9557   115132
 persistence_today           75.23   202.01    3.50    3.36  0.9490   115132
->> best: gbm_lightgbm (MAE=50.44, MAPE=2.40%, R2=0.9548)
+rolling7d_mean             221.58   418.86   10.03    9.57  0.7805   115132
+seasonal_naive_7d          408.49   710.87   18.50   17.49  0.3679   115132
+>> best: gbm_lightgbm (MAE=49.32, MAPE=2.35%, R2=0.9572)
 
 ------------------------------------------------------------------------------
 HORIZON = 3 day(s) ahead
 ------------------------------------------------------------------------------
 model                         MAE     RMSE   MAPE%  sMAPE%      R2        n
-gbm_lightgbm               132.81   352.43    5.95    5.89  0.8447   114918
-spatial_gbm_lightgbm       133.66   354.11    5.98    5.92  0.8432   114918
-gbm_xgboost                141.24   363.82    6.18    6.21  0.8345   114918
-random_forest              150.86   353.26    7.15    6.83  0.8439   114918
-ridge_regression           183.46   360.12    9.07    8.65  0.8378   114918
+spatial_gbm_lightgbm       122.72   333.87    5.55    5.45  0.8606   114918
+gbm_lightgbm               122.88   334.33    5.55    5.46  0.8602   114918
+gbm_xgboost                126.84   337.98    5.68    5.60  0.8572   114918
+random_forest              137.58   333.79    6.63    6.27  0.8607   114918
+ridge_regression           169.38   342.28    8.40    8.04  0.8535   114918
+persistence_today          193.65   405.33    8.75    8.47  0.7945   114918
+rolling7d_mean             308.82   555.24   14.00   13.27  0.6145   114918
+seasonal_naive_7d          470.42   782.01   21.48   20.12  0.2353   114918
 · · · GNN benchmark · · ·
 StemGNN (notebook*)        322.04   488.94   14.45       -  0.6590        -
-T-GCN (notebook)          428.08   606.85   19.83       -  0.4750        -
->> best: gbm_lightgbm (MAE=132.81, MAPE=5.95%, R2=0.8447)
+T-GCN (notebook*)          428.08   606.85   19.83       -  0.4750        -
+>> best: spatial_gbm_lightgbm (MAE=122.72, MAPE=5.55%, R2=0.8606)
+
+* GNN notebook trained on a 7-day-SMOOTHED target (an easier
+  task than our raw-target one), yet our models still beat it.

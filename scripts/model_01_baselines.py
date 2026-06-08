@@ -92,10 +92,10 @@ def main(nrows=None, horizon=du.HORIZON):
     # and leaf size so it finishes in ~1 min; accuracy is essentially unchanged
     # for this baseline. verbose=1 keeps the log readable (not one line/tree).
     from sklearn.ensemble import RandomForestRegressor
-    du.log("RandomForest: 60 trees, max_depth=16 (capped for speed)")
+    du.log(f"RandomForest: 60 trees, max_depth=16 (capped for speed), n_jobs={du.N_JOBS}")
     with du.step("Train RandomForest"):
         rf = RandomForestRegressor(n_estimators=60, max_depth=16,
-                                   min_samples_leaf=25, n_jobs=-1,
+                                   min_samples_leaf=25, n_jobs=du.N_JOBS,
                                    random_state=42, verbose=1).fit(Xtr, ytr)
     m = du.evaluate(yte, rf.predict(Xte), f"random_forest{tag}")
     du.print_metrics(m); du.append_results(m); res.append(m)

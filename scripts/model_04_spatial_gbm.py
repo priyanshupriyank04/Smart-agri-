@@ -59,10 +59,15 @@ def main(nrows=None, k=5, horizon=du.HORIZON):
             model = lgb.LGBMRegressor(
                 objective="regression_l1", n_estimators=4000, learning_rate=0.03,
                 num_leaves=255, feature_fraction=0.8, bagging_fraction=0.8,
-                bagging_freq=1, min_child_samples=40, random_state=42, n_jobs=-1)
+                bagging_freq=1, min_child_samples=40, random_state=42,
+                n_jobs=du.N_JOBS)
+            bar = du.lgb_progress(4000, "spatial LightGBM rounds")
+            cbs = ([lgb.early_stopping(120), lgb.log_evaluation(200)]
+                   + ([bar] if bar else []))
             model.fit(Xtr, ytr, eval_set=[(Xva, yva)], eval_metric="l1",
-                      categorical_feature=[CAT],
-                      callbacks=[lgb.early_stopping(120), lgb.log_evaluation(200)])
+                      categorical_feature=[CAT], callbacks=cbs)
+            if bar:
+                bar.close()
         backend = "lightgbm"
     except Exception as e:
         du.log(f"[lightgbm unavailable: {e}] using HistGBM")

@@ -32,6 +32,29 @@ import os
 import sys
 import time
 import warnings
+
+# --------------------------------------------------------------------------- #
+# CPU / thread budget — set BEFORE numpy is imported so the BLAS backend (and
+# numexpr) pick it up too. By default we leave 2 cores free so the machine stays
+# responsive instead of every model pinning all cores at 100%. Override with:
+#     SMART_AGRI_THREADS=4 python3 scripts/run_all.py
+# Every learner reads N_JOBS instead of using n_jobs=-1.
+# --------------------------------------------------------------------------- #
+def _default_threads() -> int:
+    try:
+        n = os.cpu_count() or 4
+    except Exception:
+        n = 4
+    return max(1, n - 2)
+
+
+N_JOBS = int(os.environ.get("SMART_AGRI_THREADS", str(_default_threads())))
+# Cap the native thread pools too (only takes effect if not already set and if
+# the libs read it at import — harmless otherwise).
+for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
+           "VECLIB_MAXIMUM_THREADS", "NUMEXPR_NUM_THREADS"):
+    os.environ.setdefault(_v, str(N_JOBS))
+
 import numpy as np
 import pandas as pd
 
@@ -51,6 +74,84 @@ def pbar(iterable, desc="", total=None):
         return tqdm(iterable, desc=desc, total=total, leave=True)
     except Exception:
         return iterable
+
+
+def lgb_progress(total, desc):
+    """A LightGBM callback that drives a live tqdm bar over boosting rounds,
+    showing the validation L1 as a postfix. Returns an object with `.close()`
+    (call it after fit so the bar finalises on early-stop). No-op -> None if
+    tqdm is unavailable, so callers can do `cbs += [b] if b else []`.
+    """
+    try:
+        from tqdm.auto import tqdm
+    except Exception:
+        return None
+
+    class _RoundBar:
+        order = 99   # run after lgb's own early_stopping / log_evaluation callbacks
+
+        def __init__(self):
+            self.bar = tqdm(total=total, desc=desc, leave=False, unit="round",
+                            dynamic_ncols=True)
+
+        def __call__(self, env):
+            self.bar.update((env.iteration + 1) - self.bar.n)
+            if env.evaluation_result_list:
+                try:
+                    self.bar.set_postfix_str(
+                        f"valid_l1={env.evaluation_result_list[0][2]:.2f}")
+                except Exception:
+                    pass
+
+        def close(self):
+            try:
+                self.bar.close()
+            except Exception:
+                pass
+
+    return _RoundBar()
+
+
+def xgb_progress(total, desc):
+    """An XGBoost TrainingCallback that drives a live tqdm bar over boosting
+    rounds. Returns a callback instance, or None if tqdm/xgboost are missing or
+    the callback API isn't available — safe to pass through `[b] if b else []`.
+    """
+    try:
+        from tqdm.auto import tqdm
+        import xgboost as xgb
+        base = xgb.callback.TrainingCallback
+    except Exception:
+        return None
+
+    class _XGBBar(base):
+        def __init__(self):
+            super().__init__()
+            self.bar = tqdm(total=total, desc=desc, leave=False, unit="round",
+                            dynamic_ncols=True)
+
+        def after_iteration(self, model, epoch, evals_log):
+            try:
+                self.bar.update((epoch + 1) - self.bar.n)
+                last = None
+                for _dn, metrics in (evals_log or {}).items():
+                    for _mn, vals in metrics.items():
+                        if vals:
+                            last = vals[-1]
+                if last is not None:
+                    self.bar.set_postfix_str(f"valid={last:.2f}")
+            except Exception:
+                pass
+            return False   # never request an early stop from here
+
+        def after_training(self, model):
+            try:
+                self.bar.close()
+            except Exception:
+                pass
+            return model
+
+    return _XGBBar()
 
 
 # --------------------------------------------------------------------------- #
@@ -138,12 +239,27 @@ TARGET = "target_next_modal"
 # --------------------------------------------------------------------------- #
 # Loading / merging
 # --------------------------------------------------------------------------- #
+# The merged frame is identical for every model in a run_all sweep, so we read +
+# merge the CSVs ONCE and hand out cheap copies thereafter (build_features
+# mutates its input, so callers always get their own copy). Disable with
+# SMART_AGRI_NO_CACHE=1.
+_MERGED_CACHE: dict = {}
+_CACHE_DISABLED = os.environ.get("SMART_AGRI_NO_CACHE", "") not in ("", "0")
+
+
 def load_merged(nrows: int | None = None, verbose: bool = True) -> pd.DataFrame:
     """Merge the three price CSVs on (date, apmc), keep weather + geo once."""
+    if not _CACHE_DISABLED and nrows in _MERGED_CACHE:
+        if verbose:
+            log("  (reusing cached merged frame — skipping CSV read)")
+        return _MERGED_CACHE[nrows].copy()
+
     keep_weather = GEO_COLS + WEATHER_COLS
     if verbose:
         log("  reading final_modal_price.csv ...")
-    modal = pd.read_csv(MODAL_CSV, parse_dates=["date"], nrows=nrows)
+    # Read only the columns we need (less RAM than loading the whole modal CSV).
+    modal = pd.read_csv(MODAL_CSV, parse_dates=["date"], nrows=nrows,
+                        usecols=["date", "apmc", "modal_price"] + keep_weather)
     if verbose:
         log(f"    modal rows={len(modal):,}; reading max + min ...")
     maxp = pd.read_csv(MAX_CSV, parse_dates=["date"], nrows=nrows,
@@ -152,13 +268,15 @@ def load_merged(nrows: int | None = None, verbose: bool = True) -> pd.DataFrame:
                        usecols=["date", "apmc", "min_price"])
     if verbose:
         log("    merging modal+max+min on (date, apmc) ...")
-    df = (modal[["date", "apmc", "modal_price"] + keep_weather]
-          .merge(maxp, on=["date", "apmc"], how="inner")
-          .merge(minp, on=["date", "apmc"], how="inner"))
+    df = (modal.merge(maxp, on=["date", "apmc"], how="inner")
+               .merge(minp, on=["date", "apmc"], how="inner"))
     df = df.sort_values(["apmc", "date"]).reset_index(drop=True)
     if verbose:
         log(f"    merged rows={len(df):,}  mandis={df['apmc'].nunique()}  "
             f"dates {df['date'].min().date()}..{df['date'].max().date()}")
+    if not _CACHE_DISABLED:
+        _MERGED_CACHE[nrows] = df
+        return df.copy()
     return df
 
 
@@ -222,12 +340,143 @@ def add_series_features(df: pd.DataFrame,
     return df
 
 
+# --------------------------------------------------------------------------- #
+# Extended feature set — the "v5" chain (v1 + v4 + v5) promoted from the
+# feature-engineering ablation (scripts/feature_experiments.py). v5 was the
+# clear winner at BOTH horizons, so it is now the default feature set for every
+# model. (v2's cross-sectional/global-market features HURT and are NOT promoted.)
+# Each block is per-mandi and past-only — no leakage of the prediction-day target.
+#
+# Build order matters: add_series_features (v0) -> add_v1 -> add_v4 -> add_v5,
+# because v4 reads v1's EWMAs and v5 reads v4's vol_ratio.
+# --------------------------------------------------------------------------- #
+V1_COLS = [
+    "modal_lag21", "modal_lag28",
+    "modal_diff3", "modal_pct7", "modal_pct14",
+    "modal_ewm3", "modal_ewm7", "modal_ewm14",
+    "modal_z7", "modal_z14", "modal_z30",
+    "roll14_min", "roll14_max", "range_pos14",
+    "modal_accel1",
+]
+V4_COLS = [
+    "modal_rollmed7", "modal_rollmed14", "modal_rollmed30",
+    "modal_iqr14", "macd", "macd_pct", "vol_ratio", "ema_gap14",
+    "modal_diff14", "modal_diff30", "modal_pct30",
+]
+V5_COLS = [
+    "modal_expmean", "max_lag1", "min_lag1", "spread_lag1",
+    "max_roll7_mean", "min_roll7_mean", "spread_diff1",
+    "diff1_x_volratio", "weekofyear", "quarter", "dayofmonth",
+]
+# Full ordered list of the extended ("v5") columns appended on top of v0.
+EXTENDED_FEATURE_COLS = V1_COLS + V4_COLS + V5_COLS
+
+
+def add_v1(df: pd.DataFrame) -> pd.DataFrame:
+    """v1: deeper per-mandi temporal signal + mean-reversion."""
+    g = df.groupby(SERIES_KEY, sort=False)
+    df["modal_lag21"] = g["modal_price"].shift(21)
+    df["modal_lag28"] = g["modal_price"].shift(28)
+    df["modal_diff3"] = df["modal_price"] - g["modal_price"].shift(3)
+    lag7 = g["modal_price"].shift(7)
+    lag14 = g["modal_price"].shift(14)
+    df["modal_pct7"] = (df["modal_price"] - lag7) / lag7.replace(0, np.nan)
+    df["modal_pct14"] = (df["modal_price"] - lag14) / lag14.replace(0, np.nan)
+    for span in (3, 7, 14):
+        df[f"modal_ewm{span}"] = g["modal_price"].transform(
+            lambda s: s.ewm(span=span, min_periods=1).mean())
+    for w in (7, 14, 30):
+        df[f"modal_z{w}"] = ((df["modal_price"] - df[f"modal_roll{w}_mean"])
+                             / df[f"modal_roll{w}_std"].replace(0, np.nan))
+    df["roll14_min"] = g["modal_price"].transform(
+        lambda s: s.rolling(14, min_periods=1).min())
+    df["roll14_max"] = g["modal_price"].transform(
+        lambda s: s.rolling(14, min_periods=1).max())
+    rng = (df["roll14_max"] - df["roll14_min"]).replace(0, np.nan)
+    df["range_pos14"] = (df["modal_price"] - df["roll14_min"]) / rng
+    df["modal_accel1"] = df["modal_diff1"] - g["modal_diff1"].shift(1)
+    return df
+
+
+def add_v4(df: pd.DataFrame) -> pd.DataFrame:
+    """v4: robust stats + MACD trend + volatility regime (needs v1's EWMAs)."""
+    g = df.groupby(SERIES_KEY, sort=False)
+    for w in (7, 14, 30):
+        df[f"modal_rollmed{w}"] = g["modal_price"].transform(
+            lambda s: s.rolling(w, min_periods=1).median())
+    df["modal_iqr14"] = g["modal_price"].transform(
+        lambda s: (s.rolling(14, min_periods=2).quantile(0.75)
+                   - s.rolling(14, min_periods=2).quantile(0.25)))
+    df["macd"] = df["modal_ewm3"] - df["modal_ewm14"]
+    df["macd_pct"] = df["macd"] / df["modal_price"].replace(0, np.nan)
+    df["vol_ratio"] = df["modal_roll7_std"] / (df["modal_roll30_std"] + 1e-6)
+    df["ema_gap14"] = ((df["modal_price"] - df["modal_ewm14"])
+                       / df["modal_roll14_std"].replace(0, np.nan))
+    df["modal_diff14"] = df["modal_price"] - df["modal_lag14"]
+    df["modal_diff30"] = df["modal_price"] - df["modal_lag30"]
+    df["modal_pct30"] = ((df["modal_price"] - df["modal_lag30"])
+                         / df["modal_lag30"].replace(0, np.nan))
+    return df
+
+
+def add_v5(df: pd.DataFrame) -> pd.DataFrame:
+    """v5: level priors + cross-series lags + calendar + interaction (needs v4)."""
+    g = df.groupby(SERIES_KEY, sort=False)
+    df["modal_expmean"] = g["modal_price"].transform(
+        lambda s: s.expanding(min_periods=1).mean())
+    df["max_lag1"] = g["max_price"].shift(1)
+    df["min_lag1"] = g["min_price"].shift(1)
+    df["spread_lag1"] = g["price_spread"].shift(1)
+    df["max_roll7_mean"] = g["max_price"].transform(
+        lambda s: s.rolling(7, min_periods=1).mean())
+    df["min_roll7_mean"] = g["min_price"].transform(
+        lambda s: s.rolling(7, min_periods=1).mean())
+    df["spread_diff1"] = df["price_spread"] - df["spread_lag1"]
+    df["diff1_x_volratio"] = df["modal_diff1"] * df["vol_ratio"]
+    df["weekofyear"] = df["date"].dt.isocalendar().week.astype("float32")
+    df["quarter"] = df["date"].dt.quarter.astype("float32")
+    df["dayofmonth"] = df["date"].dt.day.astype("float32")
+    return df
+
+
+def add_extended_features(df: pd.DataFrame) -> pd.DataFrame:
+    """Append the full promoted v5 chain (v1 -> v4 -> v5) in dependency order."""
+    df = add_v1(df)
+    df = add_v4(df)
+    df = add_v5(df)
+    return df
+
+
+# Cache of built feature tables, so a run_all sweep doesn't recompute the (heavy)
+# v5 feature set once per model. Keyed by (horizon, extended, input columns, rows)
+# — the baselines/LightGBM/XGBoost all pass the SAME merged frame so they share a
+# build; the spatial model passes a wider frame (extra neighbour cols) so it keys
+# differently and rebuilds. Bounded to ONE entry, so peak memory is a single
+# feature table (same as before — the models run sequentially). The cached table
+# is treated READ-ONLY by every caller (they copy before modifying).
+_FEATURE_CACHE: dict = {}
+
+
+def clear_caches():
+    """Drop the merged-frame, feature-table and spatial caches (free memory)."""
+    _MERGED_CACHE.clear()
+    _FEATURE_CACHE.clear()
+    _SPATIAL_CACHE.clear()
+
+
 def build_features(df: pd.DataFrame, horizon: int = HORIZON,
-                   verbose: bool = True) -> pd.DataFrame:
+                   verbose: bool = True, extended: bool = True) -> pd.DataFrame:
     """Build the modelling table. The target is the RAW next-day modal price
     (we never smooth the target — see the note next to TARGET).
     """
     n0 = len(df)
+    key = (horizon, bool(extended), tuple(df.columns), n0)
+    if not _CACHE_DISABLED and key in _FEATURE_CACHE:
+        out = _FEATURE_CACHE[key]
+        if verbose:
+            log(f"  (reusing cached feature build: horizon={horizon}, "
+                f"extended={extended}, {len(out):,} rows) — skipping rebuild")
+        return out
     if verbose:
         log(f"  feature build on {n0:,} rows (horizon={horizon}, raw target) ...")
         log("    [1/4] target + gap ...")
@@ -238,6 +487,11 @@ def build_features(df: pd.DataFrame, horizon: int = HORIZON,
     if verbose:
         log("    [3/4] per-mandi lags / rolling / spread / weather ...")
     df = add_series_features(df)
+    if extended:
+        if verbose:
+            log(f"    [3b]  extended v5 chain (+{len(EXTENDED_FEATURE_COLS)} "
+                f"temporal/robust/trend/prior feats) ...")
+        df = add_extended_features(df)
     # Replace +/-inf produced by ratio features (e.g. pct-change divided by a
     # zero lag price) with NaN so downstream imputation handles them instead of
     # feeding inf into model matmuls.
@@ -251,13 +505,21 @@ def build_features(df: pd.DataFrame, horizon: int = HORIZON,
     out = df[mask].reset_index(drop=True)
     if verbose:
         log(f"    kept {len(out):,}/{n0:,} rows ({len(out)/max(n0,1):.0%})")
+    if not _CACHE_DISABLED:
+        _FEATURE_CACHE.clear()        # bound to a single entry (one table in RAM)
+        _FEATURE_CACHE[key] = out
     return out
 
 
-def feature_columns(df: pd.DataFrame) -> list[str]:
+def feature_columns(df: pd.DataFrame, extended: bool = True) -> list[str]:
     # NOTE: `target_gap_days` is deliberately EXCLUDED — it is derived from the
     # future target date, so using it as a feature would leak information about
     # the prediction horizon. It is only used internally to filter rows.
+    #
+    # extended=True appends the promoted v5 chain. Names that aren't present in
+    # `df` are filtered out below, so passing extended=True on a v0-only frame is
+    # still safe (it just returns the 38 base features). The ablation script asks
+    # for extended=False to reconstruct a pristine v0 baseline.
     base = (PRICE_COLS + GEO_COLS + WEATHER_COLS +
             ["dayofweek", "month", "dayofyear", "is_weekend",
              "month_sin", "month_cos", "doy_sin", "doy_cos",
@@ -266,6 +528,14 @@ def feature_columns(df: pd.DataFrame) -> list[str]:
     base += [c for c in df.columns if c.startswith("modal_lag")
              or c.startswith("modal_roll")
              or c.endswith("_roll3")]
+    if extended:
+        base += EXTENDED_FEATURE_COLS
+    else:
+        # Guarantee a pristine v0 even if the frame already carries extended
+        # columns: the modal_lag*/modal_roll* prefix scan above would otherwise
+        # sweep up modal_lag21/28 and modal_rollmed* by name.
+        drop = set(EXTENDED_FEATURE_COLS)
+        base = [c for c in base if c not in drop]
     feats = [c for c in base if c in df.columns and c != TARGET]
     seen, out = set(), []
     for c in feats:
@@ -352,14 +622,26 @@ def haversine_km(lat1, lon1, lat2, lon2):
     return 2 * R * np.arcsin(np.sqrt(np.clip(a, 0, 1)))
 
 
+_SPATIAL_CACHE: dict = {}
+
+
 def add_spatial_neighbor_features(df: pd.DataFrame, k: int = 5) -> pd.DataFrame:
     """Mean/std modal price of the k nearest mandis on the SAME date — the
     spatial signal a GNN learns, expressed as plain tabular features.
 
     Distances are precomputed once per mandi pair (mandis are static), so this
-    is fast even over the full date range.
+    is fast even over the full date range. The result is horizon-independent, so
+    a run_all sweep computes the (single-threaded, expensive) neighbour loop ONCE
+    and reuses it for the second horizon. Cache keyed on (k, nrows) — safe given
+    load_merged is deterministic and identically sorted.
     """
     df = df.copy().reset_index(drop=True)   # integer positions == index
+    ckey = (k, len(df))
+    if not _CACHE_DISABLED and ckey in _SPATIAL_CACHE:
+        nm, ns, nd = _SPATIAL_CACHE[ckey]
+        df["nbr_price_mean"], df["nbr_price_std"], df["nbr_dist_mean"] = nm, ns, nd
+        log(f"  (reusing cached spatial neighbour features, k={k})")
+        return df
     mandis = df[[SERIES_KEY, "lat", "lon"]].drop_duplicates(SERIES_KEY)
     names = mandis[SERIES_KEY].to_numpy()
     lat = mandis["lat"].to_numpy(float)
@@ -395,6 +677,8 @@ def add_spatial_neighbor_features(df: pd.DataFrame, k: int = 5) -> pd.DataFrame:
     df["nbr_price_std"] = nbr_std
     df["nbr_dist_mean"] = nbr_dist
     df = df.drop(columns=["_mi"])
+    if not _CACHE_DISABLED:
+        _SPATIAL_CACHE[ckey] = (nbr_mean, nbr_std, nbr_dist)
     return df
 
 

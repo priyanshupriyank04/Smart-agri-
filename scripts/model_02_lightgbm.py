@@ -34,20 +34,25 @@ def train_lightgbm(Xtr, ytr, Xva, yva):
     model = lgb.LGBMRegressor(
         objective="regression_l1", n_estimators=4000, learning_rate=0.03,
         num_leaves=255, feature_fraction=0.8, bagging_fraction=0.8,
-        bagging_freq=1, min_child_samples=40, random_state=42, n_jobs=-1)
+        bagging_freq=1, min_child_samples=40, random_state=42, n_jobs=du.N_JOBS)
+    bar = du.lgb_progress(4000, "LightGBM rounds")   # live tqdm bar over rounds
+    cbs = [lgb.early_stopping(120), lgb.log_evaluation(200)] + ([bar] if bar else [])
     model.fit(Xtr, ytr, eval_set=[(Xva, yva)], eval_metric="l1",
-              categorical_feature=[CAT],
-              callbacks=[lgb.early_stopping(120), lgb.log_evaluation(200)])
+              categorical_feature=[CAT], callbacks=cbs)
+    if bar:
+        bar.close()
     return model, "lightgbm"
 
 
 def train_xgboost(Xtr, ytr, Xva, yva):
     import xgboost as xgb
+    bar = du.xgb_progress(4000, "XGBoost rounds")    # live tqdm bar over rounds
     model = xgb.XGBRegressor(
         objective="reg:absoluteerror", n_estimators=4000, learning_rate=0.03,
         max_depth=9, subsample=0.8, colsample_bytree=0.8, min_child_weight=5,
         tree_method="hist", enable_categorical=True,
-        early_stopping_rounds=120, random_state=42, n_jobs=-1)
+        early_stopping_rounds=120, random_state=42, n_jobs=du.N_JOBS,
+        callbacks=([bar] if bar else None))
     model.fit(Xtr, ytr, eval_set=[(Xva, yva)], verbose=200)
     return model, "xgboost"
 
@@ -97,6 +102,14 @@ def main(nrows=None, horizon=du.HORIZON):
                     verbose=1)
                 model.fit(Xtr, ytr)
             backend = "hist_gbm"
+
+    # free the train/valid matrices before predicting on test (lower peak RAM)
+    import gc
+    try:
+        del Xtr, Xva, ytr, yva
+    except NameError:
+        pass
+    gc.collect()
 
     du.log(f"Backend: {backend} — evaluating on test ...")
     m = du.evaluate(yte, model.predict(Xte), f"gbm_{backend}{tag}")

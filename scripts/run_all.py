@@ -42,7 +42,7 @@ import model_04_spatial_gbm as m4
 import model_05_xgboost as m5
 
 
-def run_one_horizon(h, ci, n_cfg):
+def run_one_horizon(h, ci, n_cfg, task_bar=None):
     """Run all model groups for one horizon."""
     label = f"h{h}"
     steps = [
@@ -61,19 +61,32 @@ def run_one_horizon(h, ci, n_cfg):
                 fn()
         except Exception as e:
             du.log(f"✗ {title} ({label}) failed: {e}")
+        if task_bar is not None:
+            task_bar.update(1)   # advance the overall "ALL MODELS" bar
 
 
 def main(horizons=(1, 3)):
     du.log(f"run_all starting — horizons={list(horizons)} (raw target, no smoothing)")
     du.log("(4 model groups/horizon: baselines, LightGBM, XGBoost, spatial GBM)")
 
+    # Overall progress bar across every (horizon, model) step. Each model's own
+    # training also shows a live per-round bar (see du.lgb_progress / xgb_progress).
+    try:
+        from tqdm.auto import tqdm
+        task_bar = tqdm(total=len(horizons) * 4, desc="ALL MODELS",
+                        unit="model", dynamic_ncols=True)
+    except Exception:
+        task_bar = None
+
     for ci, h in enumerate(horizons, 1):
         du.log("#" * 64)
         du.log(f"#  HORIZON {ci}/{len(horizons)}: predicting {h} day(s) ahead")
         du.log("#" * 64)
         with du.step(f"ALL MODELS @ h{h}"):
-            run_one_horizon(h, ci, len(horizons))
+            run_one_horizon(h, ci, len(horizons), task_bar=task_bar)
 
+    if task_bar is not None:
+        task_bar.close()
     _leaderboard()
 
 

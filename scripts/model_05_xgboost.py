@@ -72,6 +72,7 @@ def main(nrows=None, horizon=du.HORIZON):
     du.log("Training XGBoost (hist booster, early stopping on valid; "
            "logs every 200 rounds) ...")
     with du.step("Train XGBoost"):
+        bar = du.xgb_progress(4000, "XGBoost rounds")   # live tqdm bar over rounds
         model = xgb.XGBRegressor(
             objective="reg:absoluteerror",   # MAE-aligned, robust to price spikes
             n_estimators=4000,
@@ -87,7 +88,8 @@ def main(nrows=None, horizon=du.HORIZON):
             early_stopping_rounds=120,
             eval_metric="mae",
             random_state=42,
-            n_jobs=-1,
+            n_jobs=du.N_JOBS,
+            callbacks=([bar] if bar else None),
         )
         model.fit(Xtr, ytr, eval_set=[(Xva, yva)], verbose=200)
     best = getattr(model, "best_iteration", None)
